@@ -23,13 +23,13 @@ def _week(day: date):
 def story_weeks(manifest, readings, now) -> list:
     rules = manifest.rules.stories_per_week
     tz = manifest.timezone
-    start = local_date(now, tz)
-    end = start
-    for it in manifest.items:
-        end = max(end, local_date(it.scheduled, tz))
-    for r in readings:
-        if r.range_to:
-            end = max(end, r.range_to)
+    starts = [r.range_from for r in readings if r.range_from]
+    ends = [r.range_to for r in readings if r.range_to]
+    if starts and ends:
+        start, end = min(starts), max(ends)
+    else:
+        start = local_date(now, tz)
+        end = max([start] + [local_date(it.scheduled, tz) for it in manifest.items])
     weeks = []
     day = start - timedelta(days=start.weekday())
     while day <= end:

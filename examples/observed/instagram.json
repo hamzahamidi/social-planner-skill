@@ -1,0 +1,70 @@
+{
+  "platform": "instagram",
+  "account": "main",
+  "read_at": "2026-12-14T09:30:00+01:00",
+  "source": "Business Suite planner, list view, all statuses",
+  "range": {
+    "from": "2026-12-15",
+    "to": "2026-12-20"
+  },
+  "items": [
+    {
+      "status": "scheduled",
+      "scheduled": "2026-12-15T19:00",
+      "caption": "High tide comes about every 12 hours and 25 minutes. Here is why.\n\nFull tide guide: https://example.com/tides",
+      "platform_id": "IG-1001",
+      "duration_s": 18.2
+    },
+    {
+      "status": "scheduled",
+      "scheduled": "2026-12-15T19:00",
+      "caption": "La marée haute revient toutes les 12 h 25 environ. Voici pourquoi.\n\nGuide complet : https://example.com/marees",
+      "platform_id": "IG-1002",
+      "duration_s": 21.4
+    },
+    {
+      "status": "scheduled",
+      "scheduled": "2026-12-16T12:00",
+      "caption": "",
+      "kind": "story",
+      "platform_id": "IG-S51",
+      "has_link_sticker": true
+    },
+    {
+      "status": "scheduled",
+      "scheduled": "2026-12-16T19:00",
+      "caption": "Spring tides have nothing to do with spring. The Moon and Sun line up twice a month.\n\nFull tide guide: https://example.com/tides",
+      "platform_id": "IG-1003"
+    },
+    {
+      "status": "scheduled",
+      "scheduled": "2026-12-17T19:00",
+      "caption": "",
+      "platform_id": "IG-1004",
+      "note": "caption box empty in the planner"
+    },
+    {
+      "status": "failed",
+      "scheduled": "2026-12-18T19:00",
+      "caption": "The biggest tidal range on Earth is about 16 metres, in the Bay of Fundy.\n\nFull tide guide: https://example.com/tides",
+      "note": "Failed to publish row"
+    },
+    {
+      "status": "scheduled",
+      "scheduled": "2026-12-19T19:00",
+      "caption": "Marée basse ne veut pas dire mer calme : attention aux courants.\n\nGuide complet : https://example.com/marees",
+      "platform_id": "IG-1006"
+    },
+    {
+      "status": "scheduled",
+      "scheduled": "2026-12-20T19:00",
+      "caption": "How to read a tide table in 30 seconds.\n\nFull tide guide: https://example.com/tides",
+      "platform_id": "IG-1201"
+    },
+    {
+      "status": "draft",
+      "caption": "How to read a tide table in 30 seconds.\n\nFull tide guide: https://example.com/tides",
+      "platform_id": "IG-1101"
+    }
+  ]
+}

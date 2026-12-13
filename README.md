@@ -1,0 +1,188 @@
+# social-planner
+
+`social-planner` is a free, open-source agent skill for creators who schedule Reels, Shorts, Stories and posts on a Facebook Page, an Instagram professional account, YouTube and X through those platforms' own web UIs. It works with Claude Code, Codex and other hosts that read Agent Skills.
+
+The skill is a `SKILL.md` that tells the agent how to work, plus a small Python CLI that the agent runs. The CLI never logs in, posts or deletes anything. The agent does that in the browser the creator is already signed in to. The CLI checks the plan, compares it with what each platform shows, and decides whether the next upload may go ahead.
+
+## Why
+
+Scheduling dozens of Reels and Shorts by driving a browser goes wrong in the same few ways:
+
+- **Meta restrictions.** After about 20 Reel uploads in a day, Meta Business Suite answers with error 1390008 ("You're temporarily blocked"), and retrying makes it worse.
+- **Lost captions.** A caption is lost when one Reel goes to Facebook and Instagram from one composer, and the "scheduled" toast hides it.
+- **Stale drafts.** Replacing scheduled Reels leaves drafts and "Failed to publish" rows that look like coverage but publish nothing.
+- **Unnoticed gaps.** Empty days go unnoticed until they pass.
+- **No Stories.** Stories get forgotten because nothing plans them.
+
+The planner turns each of these into a check or a refusal.
+
+## What it does
+
+| Command | Purpose |
+|---|---|
+| `validate` | Checks the manifest before any upload: missing or broken renders (`ffprobe` duration, size and codec), empty captions, invalid or past dates, and the same video reused on one account |
+| `audit` | Compares the manifest with what the agent read on each platform. Reports missing posts, days below your minimum, captionless or wrong captions, ambiguous rows, ghosts and unplanned posts |
+| `drafts` | Lists drafts whose replacement is verified and live, each with its replacement, plus the drafts to keep and why. It deletes nothing |
+| `stories` | Story coverage per week, with the ones that need a link sticker marked as manual |
+| `session`, `next`, `record` | The upload gate. It issues one upload at a time, paces Meta, and verifies the caption read back from the platform |
+| `unblock`, `status`, `log` | Lift a block on the owner's word, see where things stand, and read the action log |
+
+**Meta pacing rules (defaults):**
+- at most 3 uploads per session
+- at least 120 s between uploads
+- at most 10 uploads in any 24 h
+- at least 60 minutes between sessions
+- error records count toward these limits
+
+**Blocks:**
+- A restriction error (1390008 or 368) blocks Meta uploads until the owner says otherwise.
+- A caption that does not match its read-back blocks every upload.
+- There is no retry command.
+
+**Defaults that apply everywhere:**
+- Commands that change state are dry runs until you add `--apply`.
+- Every applied action, refusal and audit is appended to `planner-log.jsonl` next to the manifest.
+- All state is rebuilt from that log, so a restarted agent cannot forget a block.
+
+## Install
+
+You need Python 3.10 or later, and `ffprobe` from [FFmpeg](https://ffmpeg.org/download.html) for `validate`. There are no Python packages to install.
+
+**Claude Code**, as a plugin from this repository:
+
+```bash
+claude plugin marketplace add OWNER/social-planner-skill
+```
+
+```bash
+claude plugin install social-planner@social-planner
+```
+
+Or copy the skill folder into your personal skills:
+
+```bash
+cp -R skills/social-planner ~/.claude/skills/
+```
+
+**Codex, Gemini CLI and other [Agent Skills](https://agentskills.io/specification) hosts** read `~/.agents/skills`:
+
+```bash
+mkdir -p ~/.agents/skills && cp -R skills/social-planner ~/.agents/skills/
+```
+
+Replace `OWNER` with the GitHub account that hosts your copy.
+
+## Quick start with the example
+
+The `examples/` folder holds a fictitious channel with problems planted for you to find.
+
+```bash
+cp examples/planner-log.sample.jsonl examples/planner-log.jsonl
+```
+
+```bash
+python3 skills/social-planner/planner.py --manifest examples/manifest.json --no-probe audit examples/observed/*.json
+```
+
+```bash
+python3 skills/social-planner/planner.py --manifest examples/manifest.json --no-probe drafts examples/observed/*.json
+```
+
+The audit reports these planted problems:
+- one missing Reel and the day it leaves empty
+- one "Failed to publish" ghost
+- one captionless Reel
+- one week with no Story
+
+The drafts list offers one stale draft for deletion, with its replacement. Delete `examples/planner-log.jsonl` afterwards.
+
+## The manifest
+
+```json
+{
+  "version": 1,
+  "timezone": "Europe/Paris",
+  "rules": {"min_posts_per_day": {"instagram": 1}},
+  "items": [
+    {
+      "id": "tide-1-fr-ig",
+      "platform": "instagram",
+      "kind": "reel",
+      "render": "renders/tide-1-fr-ig.mp4",
+      "caption": "La marée haute revient toutes les 12 h 25 environ.",
+      "language": "fr",
+      "scheduled": "2026-12-15T19:00"
+    }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Unique id for this one platform post |
+| `platform` | yes | `youtube`, `facebook`, `instagram` or `x` |
+| `kind` | yes | `short`, `reel`, `video`, `post` or `story` (`"story": true` works too) |
+| `scheduled` | yes | Local time in `timezone`, or ISO with an offset |
+| `caption` or `caption_file` | yes, except Stories | The exact text to post. A file path is relative to the manifest |
+| `render` | for video | Path to the video, relative to the manifest |
+| `language` | no | Free text, for your own reading |
+| `account` | no | Defaults to `main`. Use it when you run several Pages or profiles |
+| `group` | no | Ties together the same video on several platforms |
+| `title` | no | YouTube title, checked in the read-back |
+| `link` | no | `validate` checks the caption contains it. On a Story it marks a link sticker, which you post by hand |
+| `replaces` | no | Id of the item this one replaces, so its old draft can be listed |
+
+These rules can be overridden under `rules`, with their defaults:
+
+| Rule | Default |
+|---|---|
+| `meta_uploads_per_session` | 3 |
+| `meta_gap_seconds` | 120 |
+| `meta_uploads_per_24h` | 10 |
+| `meta_session_break_minutes` | 60 |
+| `restriction_codes` | `["1390008", "368"]` |
+| `min_posts_per_day` | per platform, off by default |
+| `stories_per_week` | `{"min": 1, "max": 2, "platforms": ["instagram", "facebook"]}` |
+| `duration_limits` | per platform and kind, warnings only. See [platform notes](docs/platform-notes.md) |
+
+## How the audit matches posts
+
+Platforms never show your manifest ids, and two languages often share a time slot. So the audit matches in this order:
+1. the platform id recorded at upload
+2. the same minute and the same caption
+3. the same minute and a render duration within 0.5 s
+4. the only planned post left in that minute
+
+Anything else is reported as ambiguous rather than guessed. Captions are compared after Unicode normalisation, with no-break spaces turned into plain spaces and whitespace runs collapsed. On X, links are masked because X rewrites them.
+
+## Safety rules the agent follows
+
+`SKILL.md` holds the full list. The CLI enforces the core of it:
+- Never retry a restriction.
+- Never upload to Facebook and Instagram from one composer.
+- Never call a post verified until its saved caption has been read back in full.
+- Never delete a draft without the owner's explicit yes.
+
+## Learn from each other
+
+[docs/platform-notes.md](docs/platform-notes.md) collects what is known about each platform's limits, with a source for every line. If you hit a new limit, error code or quirk, open a "Platform lesson" issue. [CONTRIBUTING.md](CONTRIBUTING.md) explains how lessons become defaults.
+
+## Prior art
+
+- [Postiz](https://github.com/gitroomhq/postiz-app) (AGPL-3.0) is a full self-hosted scheduler with an API, MCP server and agent skill.
+- [Mixpost](https://github.com/inovector/mixpost) (MIT) is a self-hosted Laravel scheduler that keeps a caption version per account.
+- [Buffer](https://buffer.com/pricing) has a free tier: 3 channels and 10 queued posts each.
+
+This project does not compete with any of them. It audits and paces the scheduling you already do by hand or through an agent, with no server, no account and no API keys. Buffer integration is a possible later phase.
+
+## Development
+
+```bash
+python3 -m unittest
+```
+
+The `ffprobe` test generates a 1 s clip and runs only when `ffmpeg` and `ffprobe` are installed.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,14 @@
+{
+  "name": "social-planner",
+  "owner": {
+    "name": "social-planner contributors"
+  },
+  "description": "A free, open-source agent skill for planning and auditing social posts.",
+  "plugins": [
+    {
+      "name": "social-planner",
+      "source": "./",
+      "description": "Plan, audit and pace social posts across a Facebook Page, Instagram, YouTube and X."
+    }
+  ]
+}

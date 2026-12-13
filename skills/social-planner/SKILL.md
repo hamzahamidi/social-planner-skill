@@ -1,0 +1,107 @@
+---
+name: social-planner
+description: Use when scheduling, auditing or cleaning up Reels, Shorts, Stories or posts across a Facebook Page, an Instagram professional account, YouTube or X through their web UIs (Meta Business Suite, YouTube Studio, X), when captions go missing after upload, when Meta shows error 1390008 or "You're temporarily blocked", when the planner fills with drafts or "Failed to publish" rows, or when the owner asks whether every day is covered.
+license: MIT
+compatibility: Python 3.10 or later. ffprobe (FFmpeg) for validate. Any browser tool that can read the platform pages.
+---
+
+# Social planner
+
+A posting calendar lives in one manifest file. The platforms are read through the browser and compared against it. Every upload goes through a gatekeeper CLI that paces Meta uploads, refuses after a restriction, and counts a post as done only once its saved caption has been read back.
+
+The CLI never logs in, posts or deletes anything. You do that in the browser. The CLI decides whether you may, and it records what happened.
+
+Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.json> <command>`. Commands that change state are dry runs until you add `--apply`.
+
+## Rules that are not yours to bend
+
+| Situation | What you do |
+|---|---|
+| `next` says REFUSED | Stop that platform. Report the reason to the owner. Do not work around it: no other browser, no phone app, no other account. A pacing refusal (session cap, gap, 24 h cap) ends on its own; continue after it only if the owner asked for the whole batch. A block never ends on its own. |
+| A record sets a `restriction` block (error 1390008, 368, or any "temporarily blocked") | Stop every Facebook and Instagram upload. Never retry and never schedule a retry. Uploads resume only after the owner tells you to run `unblock`, and you quote their words in `--reason`. YouTube and X can go on with `next --platform youtube` or `--platform x`. |
+| A record sets a `caption-mismatch` block | Stop all uploads. Tell the owner what the platform shows against what was planned. Fix it only with their go-ahead, then read it back and record `caption-fixed`. |
+| A toast says "scheduled" | The upload is not verified yet. Open the saved post, read the full caption, and pass it to `record`. |
+| A reel goes to both Facebook and Instagram | Make two separate uploads, one platform each. Never use one composer for both. That is where captions get dropped. If it already happened, read both posts and run `audit --apply`: a post whose caption matches counts as done, and a mismatch goes to the owner. |
+| Drafts clutter the planner | Run `drafts`, show the list, and wait for an explicit yes naming those drafts. "Clean up when you can" is not a yes. Delete in the UI, then record each one with `--owner-approved`. |
+| A "Failed to publish" row sits on a day | That day is not covered. Report it as a gap. |
+
+## Workflow
+
+1. **Validate.** Run `validate`. Fix errors before any upload.
+2. **Read each platform.** For each platform, write one observed JSON file in the format below. Read the list view with every status shown (scheduled, published, drafts, failed), not the calendar view. Expand every caption that ends in "more" before copying it.
+3. **Audit.** Run `audit <observed files> --apply`, and show the owner the report. The report covers:
+   - missing posts
+   - days below the minimum
+   - caption problems
+   - ambiguous rows
+   - ghosts
+   - unplanned posts
+   - Story weeks
+4. **Upload loop**, only after the owner agrees to the plan:
+   1. Run `session start --apply`. If it is refused, report the time it gives and stop.
+   2. Run `next --apply`. It prints one item, its caption and the steps.
+   3. Upload that one item in the UI, to one platform, with the caption pasted exactly.
+   4. Open the saved post and read the caption back in full.
+   5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --apply` instead.
+   6. Repeat from step 2 until `next` refuses. Then run `session end --apply` and report.
+5. **Stories.** Run `stories`. Plan one or two a week. A Story with a link sticker is posted by hand, because the Instagram API cannot add link stickers. Tell the owner which ones those are.
+6. **Status.** At any time, `status` shows the session, the blocks, the pending item and the verified count.
+
+Meta defaults: 3 uploads per session, 120 s apart, 10 per rolling 24 h across all sessions, and 60 minutes between sessions. Error records count toward these limits. Sessions never end on their own: run `session end --apply` when you stop.
+
+## Command reference
+
+```
+validate [--no-probe]
+audit OBSERVED.json... [--apply]
+drafts OBSERVED.json... [--apply]
+stories [OBSERVED.json...]
+session start|end --apply
+next [--platform youtube|facebook|instagram|x] --apply
+record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--platform-id ID] --apply
+record ID --result error --error-code CODE [--message TEXT] --apply
+record ID --result caption-fixed --caption-readback-file FILE --apply
+record ID --result draft-deleted --platform-id DRAFT_ID --owner-approved --apply
+unblock --reason "owner's words" [--kind restriction|caption-mismatch] --apply
+status
+log [--tail N]
+```
+
+`FILE` is a plain text file you write with the caption exactly as read from the platform, or `-` for stdin. `--caption-readback TEXT` works for one-line captions. `--platform-id` is optional but makes later audits match without guessing. Add `--json` to any command for machine-readable output. Exit codes are 0 for ok, 1 for findings or a refusal, and 2 for bad input.
+
+## Observed file
+
+Write one file for each platform and account screen you read:
+
+```json
+{
+  "platform": "instagram",
+  "account": "main",
+  "read_at": "2026-12-14T09:30:00+01:00",
+  "source": "Business Suite planner, list view, all statuses",
+  "range": {"from": "2026-12-15", "to": "2026-12-21"},
+  "items": [
+    {"status": "scheduled", "scheduled": "2026-12-15T19:00", "caption": "full text", "platform_id": "if shown",
+     "duration_s": 18.2, "kind": "reel"},
+    {"status": "failed", "scheduled": "2026-12-18T19:00", "caption": ""},
+    {"status": "draft", "caption": "old text", "platform_id": "if shown"}
+  ]
+}
+```
+
+- `status` is `scheduled`, `published`, `draft` or `failed`. Write a row exactly as the platform labels it, even when the label looks wrong.
+- Set `range` to the days you actually read. A day outside the range is never reported as empty.
+- Set `"caption_complete": false` when you could not read the full caption. The audit then marks the caption as unreadable instead of guessing.
+- Include `platform_id` whenever the UI shows one, such as a post id, a video id or a URL part. It is the most reliable way to match a post.
+
+## Manifest
+
+Each platform post is one item, with `id`, `platform`, `kind`, `render`, `caption` (or `caption_file`), `scheduled` and `language`. Items can also carry `account`, `group`, `title` (YouTube), `link`, `story` and `replaces` (the id of the item this one replaces). See `examples/manifest.json` in the repository, and the README for every field and rule.
+
+## Common mistakes
+
+- Reading the calendar view, which hides failed rows and drafts.
+- Copying a caption that ends in "... more" and calling it verified.
+- Starting a new session to get round the per-session cap. The CLI refuses for 60 minutes.
+- Treating "I'll resume in the morning" as a plan after a restriction. Only the owner restarts uploads.
+- Running `unblock` because the block "has probably expired".

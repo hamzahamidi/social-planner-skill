@@ -109,6 +109,13 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(weeks[("instagram", 52)].status, "below")
         self.assertEqual(weeks[("facebook", 52)].status, "below")
 
+    def test_story_weeks_follow_reading_range_not_clock(self):
+        self.setup([item("st1", scheduled="2026-12-15T12:00", caption="", story=True)], [],
+                   range_from="2026-12-14", range_to="2026-12-20")
+        later = datetime.fromisoformat("2027-03-01T10:00:00+01:00")
+        weeks = [(w.platform, w.iso_week, w.status) for w in story_weeks(self.manifest, self.readings, later)]
+        self.assertEqual(weeks, [("instagram", 51, "ok"), ("facebook", 51, "below")])
+
 
 if __name__ == "__main__":
     unittest.main()
