@@ -1,0 +1,136 @@
+import math
+from datetime import timedelta
+
+from .captions import compare, looks_truncated
+from .timeutil import iso
+
+RESULTS = ("uploaded", "error", "caption-fixed", "draft-deleted")
+
+
+class Refusal(Exception):
+    def __init__(self, reason):
+        self.reason = reason
+        super().__init__(reason)
+
+
+def expected_text(item) -> str:
+    if item.platform == "youtube" and item.title:
+        return f"{item.title}\n\n{item.caption}"
+    return item.caption
+
+
+def session_start(state, rules, now) -> dict:
+    if state.session:
+        raise Refusal(f"session {state.session['id']} is already open")
+    if state.last_session_meta_upload:
+        allowed = state.last_session_meta_upload + timedelta(minutes=rules.meta_session_break_minutes)
+        if now < allowed:
+            raise Refusal(f"next session allowed at {iso(allowed)}")
+    return {"cmd": "session-start", "id": now.strftime("s%Y%m%dT%H%M%S")}
+
+
+def session_end(state, now) -> dict:
+    if not state.session:
+        raise Refusal("no open session")
+    return {"cmd": "session-end", "id": state.session["id"]}
+
+
+def _block(state, kind):
+    return next((b for b in state.blocks if b["kind"] == kind), None)
+
+
+def _check_meta(state, rules, now):
+    if not state.session:
+        raise Refusal("no open session")
+    restriction = _block(state, "restriction")
+    if restriction:
+        raise Refusal(f"blocked: restriction on {restriction.get('item')}; only the owner can lift it with unblock")
+    in_session = state.session_meta_uploads()
+    if len(in_session) >= rules.meta_uploads_per_session:
+        raise Refusal(f"session cap of {rules.meta_uploads_per_session} Meta uploads reached")
+    if state.meta_uploads:
+        wait = (state.meta_uploads[-1]["ts"] + timedelta(seconds=rules.meta_gap_seconds) - now).total_seconds()
+        if wait > 0:
+            raise Refusal(f"wait {math.ceil(wait)} s after the last Meta upload")
+    recent = [u for u in state.meta_uploads if u["ts"] > now - timedelta(hours=24)]
+    if len(recent) >= rules.meta_uploads_per_24h:
+        raise Refusal(f"24 h cap of {rules.meta_uploads_per_24h} Meta uploads reached")
+
+
+def next_item(manifest, state, now, platform=None) -> dict:
+    if state.pending:
+        raise Refusal(f"item {state.pending['item']} is still pending; record it first")
+    mismatch = _block(state, "caption-mismatch")
+    if mismatch:
+        raise Refusal(f"blocked: caption-mismatch on {mismatch.get('item')}; fix the caption and record caption-fixed")
+    live_ok = set((state.last_audit or {}).get("caption_ok_items", []))
+    candidates = [
+        it for it in sorted(manifest.items, key=lambda i: i.scheduled)
+        if it.id not in state.verified and it.id not in live_ok and it.scheduled > now
+        and (platform is None or it.platform == platform)
+    ]
+    if not candidates:
+        raise Refusal("nothing left to upload")
+    chosen = candidates[0]
+    if chosen.is_meta:
+        _check_meta(state, manifest.rules, now)
+    return {"cmd": "next", "item": chosen.id, "platform": chosen.platform}
+
+
+def instructions(item) -> list:
+    steps = [
+        f"Upload {item.render} to {item.platform} ({item.account}) as a {item.kind}, scheduled {iso(item.scheduled)}.",
+        "Post to this one platform only; do not cross-post from the same composer.",
+        "Paste the caption exactly as given.",
+        "After saving, open the saved post and read the full caption back from the platform.",
+        f"Then run: record {item.id} --result uploaded --caption-readback <text> --platform-id <id> --apply",
+        "On any error, run: record ITEM --result error --error-code CODE --apply, then stop.",
+    ]
+    if item.platform == "youtube" and item.title:
+        steps.insert(3, "Read back the title too and pass it with --title-readback.")
+    return steps
+
+
+def record(manifest, state, item_id, result, now, readback=None, platform_id=None, code=None,
+           message=None, owner_approved=False) -> dict:
+    if result not in RESULTS:
+        raise Refusal(f"result must be one of {', '.join(RESULTS)}")
+    try:
+        item = manifest.by_id(item_id)
+    except KeyError:
+        raise Refusal(f"unknown item {item_id}")
+    entry = {"cmd": "record", "item": item.id, "platform": item.platform, "result": result}
+    if platform_id:
+        entry["platform_id"] = platform_id
+    if result in ("uploaded", "error") and (not state.pending or state.pending["item"] != item.id):
+        raise Refusal(f"item {item.id} was not issued by next; run next first")
+    if result in ("uploaded", "caption-fixed"):
+        if readback is None:
+            raise Refusal("a caption readback is required: read the saved caption back from the platform")
+        if looks_truncated(readback):
+            raise Refusal("the readback looks truncated; open the post and read the full caption")
+        entry["matched"] = compare(expected_text(item), readback, item.platform)
+        if not entry["matched"] and result == "uploaded":
+            entry["block"] = {"kind": "caption-mismatch", "item": item.id}
+    if result == "error":
+        entry["code"] = str(code) if code is not None else None
+        if message:
+            entry["message"] = message
+        if entry["code"] in manifest.rules.restriction_codes:
+            entry["block"] = {"kind": "restriction", "item": item.id, "code": entry["code"]}
+    if result == "draft-deleted":
+        if not owner_approved:
+            raise Refusal("draft-deleted needs --owner-approved: delete only after the owner's explicit yes")
+        entry["owner_approved"] = True
+    return entry
+
+
+def unblock(state, reason, kind=None) -> dict:
+    if not state.blocks:
+        raise Refusal("no active block")
+    if not reason or not reason.strip():
+        raise Refusal("a reason is required: quote the owner's instruction")
+    entry = {"cmd": "unblock", "reason": reason.strip()}
+    if kind:
+        entry["kind"] = kind
+    return entry
