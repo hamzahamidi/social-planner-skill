@@ -1,0 +1,68 @@
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from social_planner.manifest import ManifestError, load_manifest
+from social_planner.timeutil import local_date
+from tests.helpers import item, write_manifest
+
+
+class ManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_loads_minimal_manifest(self):
+        m = load_manifest(write_manifest(self.dir, [item("a")]))
+        self.assertEqual(len(m.items), 1)
+        self.assertEqual(m.items[0].account, "main")
+        self.assertEqual(m.rules.meta_uploads_per_session, 3)
+        self.assertEqual(m.rules.meta_gap_seconds, 120)
+        self.assertEqual(m.rules.meta_uploads_per_24h, 10)
+        self.assertEqual(m.rules.meta_session_break_minutes, 60)
+        self.assertEqual(m.rules.restriction_codes, ["1390008", "368"])
+        self.assertTrue(m.items[0].is_meta)
+        self.assertIs(m.by_id("a"), m.items[0])
+
+    def test_caption_file_is_read(self):
+        (self.dir / "cap.txt").write_text("From file\n", encoding="utf-8")
+        entry = item("a", caption_file="cap.txt")
+        del entry["caption"]
+        m = load_manifest(write_manifest(self.dir, [entry]))
+        self.assertEqual(m.items[0].caption, "From file\n")
+
+    def test_story_flag_sets_kind(self):
+        m = load_manifest(write_manifest(self.dir, [item("s", story=True, caption="")]))
+        self.assertTrue(m.items[0].is_story)
+        self.assertEqual(m.items[0].kind, "story")
+
+    def test_rejects_unknown_platform_and_duplicate_ids(self):
+        path = write_manifest(self.dir, [item("a", platform="tiktok"), item("b"), item("b")])
+        with self.assertRaises(ManifestError) as ctx:
+            load_manifest(path)
+        text = "\n".join(ctx.exception.problems)
+        self.assertIn("tiktok", text)
+        self.assertIn("duplicate id b", text)
+
+    def test_offset_kept_and_local_day(self):
+        m = load_manifest(write_manifest(self.dir, [item("a", scheduled="2026-12-14T23:30+00:00")]))
+        self.assertEqual(m.items[0].scheduled.utcoffset().total_seconds(), 0)
+        self.assertEqual(local_date(m.items[0].scheduled, m.timezone), date(2026, 12, 15))
+
+    def test_invalid_date_reported(self):
+        with self.assertRaises(ManifestError) as ctx:
+            load_manifest(write_manifest(self.dir, [item("bad", scheduled="2026-13-01T19:00")]))
+        self.assertTrue(any("bad" in p and "scheduled" in p for p in ctx.exception.problems))
+
+    def test_unknown_key_is_a_problem(self):
+        with self.assertRaises(ManifestError) as ctx:
+            load_manifest(write_manifest(self.dir, [item("a", colour="red")]))
+        self.assertTrue(any("colour" in p for p in ctx.exception.problems))
+
+
+if __name__ == "__main__":
+    unittest.main()

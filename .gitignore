@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+planner-log.jsonl
+.superpowers/
+.DS_Store
