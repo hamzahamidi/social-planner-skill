@@ -90,7 +90,7 @@ class LogTests(unittest.TestCase):
         ])
         self.assertIsNone(state.session)
         self.assertIsNone(state.pending)
-        self.assertEqual(state.last_session_meta_upload.isoformat(), "2026-12-14T10:05:00+01:00")
+        self.assertEqual(state.meta_uploads[-1]["ts"].isoformat(), "2026-12-14T10:05:00+01:00")
 
 
 if __name__ == "__main__":

@@ -154,6 +154,39 @@ class GateTests(unittest.TestCase):
         self.start()
         self.assertEqual(self.next()["item"], "ig2")
 
+    def test_caption_fixed_needs_a_mismatch_block_on_that_item(self):
+        self.start()
+        self.next()
+        self.assertRefused(lambda: self.record("ig0", result="caption-fixed"), "no caption-mismatch block on ig0")
+        self.assertRefused(lambda: self.record("ig5", result="caption-fixed"), "no caption-mismatch block on ig5")
+
+    def test_caption_fixed_mismatch_keeps_block(self):
+        self.start()
+        self.record(self.next()["item"], readback="Wrong text")
+        entry = self.record("ig0", result="caption-fixed", readback="Still wrong")
+        self.assertFalse(entry["matched"])
+        self.assertEqual([b["kind"] for b in self.state.blocks], ["caption-mismatch"])
+
+    def test_session_end_refused_while_pending(self):
+        self.start()
+        self.next()
+        self.assertRefused(self.end, "item ig0 is still pending")
+
+    def test_break_counts_from_last_meta_upload_of_any_session(self):
+        self.start()
+        self.upload_one()
+        self.end()
+        self.clock.advance(60)
+        self.assertRefused(self.start, "next session allowed at")
+
+    def test_caption_ending_in_ellipsis_verifies(self):
+        m = load_manifest(write_manifest(self.dir, [item("e", caption="Wait for it\u2026", scheduled="2026-12-20T19:00")]))
+        self.manifest = m
+        self.start()
+        self.next()
+        entry = self.record("e", readback="Wait for it\u2026")
+        self.assertTrue(entry["matched"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -31,6 +31,8 @@ def _common(parser, suppress):
                         help="write to the log; without it, state changes are a dry run")
     parser.add_argument("--no-probe", action="store_true", default=default if suppress else False,
                         help="do not run ffprobe on renders")
+    parser.add_argument("--new-log", action="store_true", default=default if suppress else False,
+                        help="allow creating the log; use only when setting up a new manifest")
 
 
 def build_parser():
@@ -204,7 +206,7 @@ def _record(ctx):
     if entry.get("block"):
         lines.append(f"BLOCKED: {entry['block']['kind']}. Stop all uploads it covers and report to the owner. Do not retry.")
     ctx.emit("\n".join(lines), written)
-    return 1 if entry.get("block") else 0
+    return 1 if entry.get("block") or entry.get("matched") is False else 0
 
 
 def _unblock(ctx):
@@ -258,10 +260,15 @@ def main(argv=None, clock=None, probe=None) -> int:
     clock = clock or SystemClock()
     try:
         ctx = Context(args, clock, probe or ffprobe)
+        if args.apply and args.command in STATE_CHANGING and not ctx.log.exists() and not args.new_log:
+            raise gate.Refusal(
+                f"no log at {ctx.log}; uploads must be counted in the existing log. "
+                "If this is a brand new setup, run session start --apply --new-log once."
+            )
         return COMMANDS[args.command](ctx)
     except gate.Refusal as refusal:
         print(f"REFUSED: {refusal.reason}")
-        if args.apply and args.command in STATE_CHANGING:
+        if args.apply and args.command in STATE_CHANGING and ctx.log.exists():
             append(ctx.log, {"cmd": "refused", "command": args.command, "reason": refusal.reason,
                              "item": getattr(args, "item", None)}, clock.now())
         return 1

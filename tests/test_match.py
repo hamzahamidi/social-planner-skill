@@ -69,7 +69,7 @@ class MatchTests(unittest.TestCase):
     def test_truncated_caption_gives_caption_ok_none(self):
         matches = self.run_match([seen(caption=EN), seen(caption="La marée monte… more", duration_s=21.0)])
         self.assertIsNone(self.by_item(matches)["tide-fr-ig"].caption_ok)
-        matches = self.run_match([seen(caption=EN), seen(caption=FR, caption_complete=False)])
+        matches = self.run_match([seen(caption=EN), seen(caption="La mar\u00e9e monte", caption_complete=False, duration_s=21.0)])
         self.assertIsNone(self.by_item(matches)["tide-fr-ig"].caption_ok)
 
     def test_unmatched_live_is_unplanned_and_unmatched_item_is_missing(self):

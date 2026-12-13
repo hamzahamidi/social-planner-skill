@@ -29,7 +29,7 @@ def _owner(manifest, state, draft):
 
 
 def run_drafts(manifest, readings, state, report) -> list:
-    live = report.live_matches()
+    live = report.verified_live()
     deleted = {d["platform_id"] for d in state.deleted_drafts if d.get("platform_id")}
     lines = []
     for r in readings:

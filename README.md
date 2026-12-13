@@ -43,6 +43,7 @@ The planner turns each of these into a check or a refusal.
 - Commands that change state are dry runs until you add `--apply`.
 - Every applied action, refusal and audit is appended to `planner-log.jsonl` next to the manifest.
 - All state is rebuilt from that log, so a restarted agent cannot forget a block.
+- Keep one manifest, and so one log, per Meta login. The Meta limits count everything in one log. A missing log is refused unless `--new-log` is passed on first setup.
 
 ## Install
 

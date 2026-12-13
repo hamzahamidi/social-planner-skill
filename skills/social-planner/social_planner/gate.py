@@ -22,8 +22,8 @@ def expected_text(item) -> str:
 def session_start(state, rules, now) -> dict:
     if state.session:
         raise Refusal(f"session {state.session['id']} is already open")
-    if state.last_session_meta_upload:
-        allowed = state.last_session_meta_upload + timedelta(minutes=rules.meta_session_break_minutes)
+    if state.meta_uploads:
+        allowed = state.meta_uploads[-1]["ts"] + timedelta(minutes=rules.meta_session_break_minutes)
         if now < allowed:
             raise Refusal(f"next session allowed at {iso(allowed)}")
     return {"cmd": "session-start", "id": now.strftime("s%Y%m%dT%H%M%S")}
@@ -32,6 +32,8 @@ def session_start(state, rules, now) -> dict:
 def session_end(state, now) -> dict:
     if not state.session:
         raise Refusal("no open session")
+    if state.pending:
+        raise Refusal(f"item {state.pending['item']} is still pending; record it before ending the session")
     return {"cmd": "session-end", "id": state.session["id"]}
 
 
@@ -104,12 +106,16 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
         entry["platform_id"] = platform_id
     if result in ("uploaded", "error") and (not state.pending or state.pending["item"] != item.id):
         raise Refusal(f"item {item.id} was not issued by next; run next first")
+    if result == "caption-fixed" and not any(
+        b["kind"] == "caption-mismatch" and b.get("item") == item.id for b in state.blocks
+    ):
+        raise Refusal(f"no caption-mismatch block on {item.id}; caption-fixed only clears a recorded mismatch")
     if result in ("uploaded", "caption-fixed"):
         if readback is None:
             raise Refusal("a caption readback is required: read the saved caption back from the platform")
-        if looks_truncated(readback):
-            raise Refusal("the readback looks truncated; open the post and read the full caption")
         entry["matched"] = compare(expected_text(item), readback, item.platform)
+        if not entry["matched"] and looks_truncated(readback):
+            raise Refusal("the readback looks truncated; open the post and read the full caption")
         if not entry["matched"] and result == "uploaded":
             entry["block"] = {"kind": "caption-mismatch", "item": item.id}
     if result == "error":

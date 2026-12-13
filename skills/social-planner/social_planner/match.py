@@ -20,14 +20,14 @@ def _slot(dt):
 
 
 def caption_status(item, observed) -> Optional[bool]:
+    expected = [item.caption]
+    if item.platform == "youtube" and item.title:
+        expected.append(f"{item.title}\n\n{item.caption}")
+    if any(compare(e, observed.caption, item.platform) for e in expected):
+        return True
     if not observed.caption_complete or looks_truncated(observed.caption):
         return None
-    expected = item.caption
-    if item.platform == "youtube" and item.title:
-        return compare(item.caption, observed.caption, item.platform) or compare(
-            f"{item.title}\n\n{item.caption}", observed.caption, item.platform
-        )
-    return compare(expected, observed.caption, item.platform) and bool(observed.caption.strip()) == bool(expected.strip())
+    return False
 
 
 def _covered_items(manifest, readings):

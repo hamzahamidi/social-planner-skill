@@ -24,6 +24,14 @@ class AuditReport:
             if m.item is not None and m.observed is not None
         }
 
+    def verified_live(self) -> dict:
+        return {
+            m.item.id: m.observed.platform_id
+            for m in self.matches
+            if m.item is not None and m.observed is not None and (m.how in ("id", "caption") or m.caption_ok is True)
+            and m.caption_ok is not False
+        }
+
     def caption_ok_items(self) -> list:
         return [m.item.id for m in self.matches if m.item is not None and m.observed is not None and m.caption_ok]
 

@@ -32,6 +32,8 @@ class CliTests(unittest.TestCase):
 
     def run_cli(self, *args):
         out, err = io.StringIO(), io.StringIO()
+        if not self.log.exists() and "--apply" in args and ("session", "start") == args[-2:]:
+            args = (*args, "--new-log")
         with redirect_stdout(out), redirect_stderr(err):
             code = main(["--manifest", str(self.manifest), *args], clock=self.clock, probe=probe)
         return code, out.getvalue(), err.getvalue()
@@ -51,7 +53,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("DRY RUN: would write", out)
         self.assertFalse(self.log.exists())
-        self.assertEqual(self.run_cli("session", "start", "--apply")[0], 0)
+        self.assertEqual(self.run_cli("session", "start", "--apply", "--new-log")[0], 0)
         self.assertEqual(len(read_log(self.log)), 1)
 
     def test_full_upload_loop(self):
@@ -72,6 +74,16 @@ class CliTests(unittest.TestCase):
         status = json.loads(out)
         self.assertEqual(status["session_meta_uploads"], 3)
         self.assertEqual(sorted(status["verified"]), ["ig0", "ig1", "ig2"])
+
+    def test_missing_log_needs_new_log_flag(self):
+        code, out, _ = self.run_cli("--apply", "session", "start")
+        self.assertEqual(code, 0)
+        self.log.unlink()
+        self.manifest = self.manifest
+        code, out, _ = self.run_cli("--apply", "next")
+        self.assertEqual(code, 1)
+        self.assertIn("no log at", out)
+        self.assertFalse(self.log.exists())
 
     def test_readback_from_file(self):
         self.run_cli("--apply", "session", "start")

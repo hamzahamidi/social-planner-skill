@@ -36,7 +36,11 @@ def story_weeks(manifest, readings, now) -> list:
         weeks.append(_week(day))
         day += timedelta(days=7)
     result = []
-    for platform in rules.get("platforms", []):
+    platforms = rules.get("platforms", [])
+    if readings:
+        read = {r.platform for r in readings}
+        platforms = [p for p in platforms if p in read]
+    for platform in platforms:
         for year, week in weeks:
             planned = [it for it in manifest.items if it.platform == platform and it.is_story
                        and _week(local_date(it.scheduled, tz)) == (year, week)]

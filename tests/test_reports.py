@@ -88,6 +88,22 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(line.delete)
         self.assertEqual(line.replacement.id, "new")
 
+    def test_draft_not_deleted_against_slot_match_with_wrong_caption(self):
+        self.setup([item("en", scheduled="2026-12-15T19:00", caption="Tide EN")],
+                   [seen("2026-12-15T19:00", "", platform_id="P_FR"),
+                    seen(None, "Tide EN", status="draft")])
+        state = replay([uploaded("en", "P_EN")])
+        report = run_audit(self.manifest, self.readings, state, {}, NOW)
+        (line,) = run_drafts(self.manifest, self.readings, state, report)
+        self.assertFalse(line.delete)
+        self.assertEqual(line.reason, "replacement not live")
+
+    def test_story_platform_without_reading_is_skipped_when_readings_given(self):
+        self.setup([item("st1", scheduled="2026-12-15T12:00", caption="", story=True)], [],
+                   range_from="2026-12-14", range_to="2026-12-20")
+        weeks = [(w.platform, w.status) for w in story_weeks(self.manifest, self.readings, NOW)]
+        self.assertEqual(weeks, [("instagram", "ok")])
+
     def test_verified_upload_seen_as_draft_is_kept(self):
         self.setup([item("a", scheduled="2026-12-15T19:00", caption="A")],
                    [seen(None, "A", status="draft", platform_id="P1")])
@@ -107,14 +123,14 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(weeks[("instagram", 51)].status, "ok")
         self.assertEqual(weeks[("instagram", 51)].manual, ["st1"])
         self.assertEqual(weeks[("instagram", 52)].status, "below")
-        self.assertEqual(weeks[("facebook", 52)].status, "below")
+        self.assertNotIn(("facebook", 52), weeks)
 
     def test_story_weeks_follow_reading_range_not_clock(self):
         self.setup([item("st1", scheduled="2026-12-15T12:00", caption="", story=True)], [],
                    range_from="2026-12-14", range_to="2026-12-20")
         later = datetime.fromisoformat("2027-03-01T10:00:00+01:00")
         weeks = [(w.platform, w.iso_week, w.status) for w in story_weeks(self.manifest, self.readings, later)]
-        self.assertEqual(weeks, [("instagram", 51, "ok"), ("facebook", 51, "below")])
+        self.assertEqual(weeks, [("instagram", 51, "ok")])
 
 
 if __name__ == "__main__":

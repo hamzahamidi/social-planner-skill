@@ -19,7 +19,7 @@ Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.jso
 |---|---|
 | `next` says REFUSED | Stop that platform. Report the reason to the owner. Do not work around it: no other browser, no phone app, no other account. A pacing refusal (session cap, gap, 24 h cap) ends on its own; continue after it only if the owner asked for the whole batch. A block never ends on its own. |
 | A record sets a `restriction` block (error 1390008, 368, or any "temporarily blocked") | Stop every Facebook and Instagram upload. Never retry and never schedule a retry. Uploads resume only after the owner tells you to run `unblock`, and you quote their words in `--reason`. YouTube and X can go on with `next --platform youtube` or `--platform x`. |
-| A record sets a `caption-mismatch` block | Stop all uploads. Tell the owner what the platform shows against what was planned. Fix it only with their go-ahead, then read it back and record `caption-fixed`. |
+| A record sets a `caption-mismatch` block | Stop all uploads. Tell the owner what the platform shows against what was planned. Fix it only with their go-ahead, then read it back and record `caption-fixed`. `caption-fixed` only works on an item with a recorded mismatch. |
 | A toast says "scheduled" | The upload is not verified yet. Open the saved post, read the full caption, and pass it to `record`. |
 | A reel goes to both Facebook and Instagram | Make two separate uploads, one platform each. Never use one composer for both. That is where captions get dropped. If it already happened, read both posts and run `audit --apply`: a post whose caption matches counts as done, and a mismatch goes to the owner. |
 | Drafts clutter the planner | Run `drafts`, show the list, and wait for an explicit yes naming those drafts. "Clean up when you can" is not a yes. Delete in the UI, then record each one with `--owner-approved`. |
@@ -38,7 +38,7 @@ Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.jso
    - unplanned posts
    - Story weeks
 4. **Upload loop**, only after the owner agrees to the plan:
-   1. Run `session start --apply`. If it is refused, report the time it gives and stop.
+   1. Run `session start --apply`. If it is refused, report the time it gives and stop. Add `--new-log` only on the very first run for a new manifest. If the CLI says "no log at" at any other time, stop and ask the owner: the log was moved or deleted, and with it the upload counts and blocks.
    2. Run `next --apply`. It prints one item, its caption and the steps.
    3. Upload that one item in the UI, to one platform, with the caption pasted exactly.
    4. Open the saved post and read the caption back in full.
@@ -56,7 +56,7 @@ validate [--no-probe]
 audit OBSERVED.json... [--apply]
 drafts OBSERVED.json... [--apply]
 stories [OBSERVED.json...]
-session start|end --apply
+session start|end --apply [--new-log]
 next [--platform youtube|facebook|instagram|x] --apply
 record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--platform-id ID] --apply
 record ID --result error --error-code CODE [--message TEXT] --apply

@@ -8,7 +8,6 @@ from .model import META_PLATFORMS
 @dataclass
 class State:
     session: Optional[dict] = None
-    last_session_meta_upload: Optional[datetime] = None
     pending: Optional[dict] = None
     meta_uploads: list = field(default_factory=list)
     verified: dict = field(default_factory=dict)
@@ -60,10 +59,6 @@ def replay(entries: list) -> State:
         if cmd == "session-start":
             state.session = {"id": entry["id"], "started": _ts(entry)}
         elif cmd == "session-end":
-            if state.session:
-                own = state.session_meta_uploads()
-                if own:
-                    state.last_session_meta_upload = own[-1]["ts"]
             state.session = None
         elif cmd == "next":
             state.pending = {"item": entry["item"], "platform": entry["platform"], "issued": _ts(entry)}
