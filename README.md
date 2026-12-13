@@ -52,7 +52,7 @@ You need Python 3.10 or later, and `ffprobe` from [FFmpeg](https://ffmpeg.org/do
 **Claude Code**, as a plugin from this repository:
 
 ```bash
-claude plugin marketplace add OWNER/social-planner-skill
+claude plugin marketplace add hamzahamidi/social-planner-skill
 ```
 
 ```bash
@@ -70,8 +70,6 @@ cp -R skills/social-planner ~/.claude/skills/
 ```bash
 mkdir -p ~/.agents/skills && cp -R skills/social-planner ~/.agents/skills/
 ```
-
-Replace `OWNER` with the GitHub account that hosts your copy.
 
 ## Quick start with the example
 
