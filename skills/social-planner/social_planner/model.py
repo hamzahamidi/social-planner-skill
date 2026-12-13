@@ -11,7 +11,7 @@ KINDS = ("short", "reel", "video", "post", "story")
 DEFAULT_DURATION_LIMITS = {
     "youtube": {"short": 180},
     "instagram": {"reel": 180},
-    "facebook": {"reel": 90},
+    "facebook": {"reel": 90, "story": 120},
     "x": {"video": 140},
     "*": {"story": 60},
 }
