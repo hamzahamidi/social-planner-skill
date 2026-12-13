@@ -33,3 +33,26 @@ class FakeClock:
 
 
 UTC = timezone.utc
+
+
+def write_json(tmpdir, name, data):
+    path = Path(tmpdir) / name
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def reading(platform, items, account="main", range_from="2026-12-14", range_to="2026-12-31"):
+    return {
+        "platform": platform,
+        "account": account,
+        "read_at": "2026-12-13T20:45:00+01:00",
+        "source": "test",
+        "range": {"from": range_from, "to": range_to},
+        "items": items,
+    }
+
+
+def seen(scheduled="2026-12-15T19:00", caption="Hello", status="scheduled", **extra):
+    base = {"status": status, "scheduled": scheduled, "caption": caption}
+    base.update(extra)
+    return base
