@@ -24,8 +24,9 @@ def validate(manifest, state, now: datetime, probe) -> list:
             add("error", it, "caption is empty")
         if it.link and not it.is_story and it.link not in it.caption:
             add("warning", it, f"caption does not contain the link {it.link}")
-        if it.scheduled < now and it.id not in state.verified:
-            add("error", it, f"scheduled {it.scheduled.isoformat()} is in the past and the log shows no verified upload")
+        confirmed = it.id in state.verified or it.id in (state.last_audit or {}).get("caption_ok_items", [])
+        if it.scheduled < now and not confirmed:
+            add("warning", it, f"scheduled {it.scheduled.isoformat()} is in the past and neither the log nor the last audit confirms it")
         if it.render is None:
             if not it.kind == "post":
                 add("warning", it, "no render set")

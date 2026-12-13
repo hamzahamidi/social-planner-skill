@@ -251,6 +251,7 @@ COMMANDS = {
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log,
 }
 STATE_CHANGING = {"session", "next", "record", "unblock"}
+LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}
 
 
 def main(argv=None, clock=None, probe=None) -> int:
@@ -260,10 +261,10 @@ def main(argv=None, clock=None, probe=None) -> int:
     clock = clock or SystemClock()
     try:
         ctx = Context(args, clock, probe or ffprobe)
-        if args.apply and args.command in STATE_CHANGING and not ctx.log.exists() and not args.new_log:
+        if args.apply and args.command in LOG_WRITING and not ctx.log.exists() and not args.new_log:
             raise gate.Refusal(
                 f"no log at {ctx.log}; uploads must be counted in the existing log. "
-                "If this is a brand new setup, run session start --apply --new-log once."
+                "If this is a brand new setup, add --new-log to this first command."
             )
         return COMMANDS[args.command](ctx)
     except gate.Refusal as refusal:

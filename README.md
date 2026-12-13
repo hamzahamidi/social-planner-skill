@@ -65,7 +65,7 @@ Or copy the skill folder into your personal skills:
 cp -R skills/social-planner ~/.claude/skills/
 ```
 
-**Codex, Gemini CLI and other [Agent Skills](https://agentskills.io/specification) hosts** read `~/.agents/skills`:
+**Codex and other [Agent Skills](https://agentskills.io/specification) hosts** read `~/.agents/skills`. This repository packages the skill folder only, with no Codex or Gemini plugin manifest:
 
 ```bash
 mkdir -p ~/.agents/skills && cp -R skills/social-planner ~/.agents/skills/

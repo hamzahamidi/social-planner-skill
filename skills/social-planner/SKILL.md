@@ -11,7 +11,7 @@ A posting calendar lives in one manifest file. The platforms are read through th
 
 The CLI never logs in, posts or deletes anything. You do that in the browser. The CLI decides whether you may, and it records what happened.
 
-Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.json> <command>`. Commands that change state are dry runs until you add `--apply`.
+Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.json> <command>`. Commands that change state are dry runs until you add `--apply`. The log `planner-log.jsonl` sits next to the manifest. Add `--new-log` only to the very first `--apply` command for a new manifest. If the CLI says "no log at" at any other time, stop and ask the owner: the log was moved or deleted, and with it the upload counts and blocks.
 
 ## Rules that are not yours to bend
 
@@ -38,7 +38,7 @@ Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.jso
    - unplanned posts
    - Story weeks
 4. **Upload loop**, only after the owner agrees to the plan:
-   1. Run `session start --apply`. If it is refused, report the time it gives and stop. Add `--new-log` only on the very first run for a new manifest. If the CLI says "no log at" at any other time, stop and ask the owner: the log was moved or deleted, and with it the upload counts and blocks.
+   1. Run `session start --apply`. If it is refused, report the time it gives and stop.
    2. Run `next --apply`. It prints one item, its caption and the steps.
    3. Upload that one item in the UI, to one platform, with the caption pasted exactly.
    4. Open the saved post and read the caption back in full.
@@ -56,7 +56,7 @@ validate [--no-probe]
 audit OBSERVED.json... [--apply]
 drafts OBSERVED.json... [--apply]
 stories [OBSERVED.json...]
-session start|end --apply [--new-log]
+session start|end --apply
 next [--platform youtube|facebook|instagram|x] --apply
 record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--platform-id ID] --apply
 record ID --result error --error-code CODE [--message TEXT] --apply
@@ -66,6 +66,8 @@ unblock --reason "owner's words" [--kind restriction|caption-mismatch] --apply
 status
 log [--tail N]
 ```
+
+Any `--apply` command also takes `--new-log`, for the first write of a new manifest only.
 
 `FILE` is a plain text file you write with the caption exactly as read from the platform, or `-` for stdin. `--caption-readback TEXT` works for one-line captions. `--platform-id` is optional but makes later audits match without guessing. Add `--json` to any command for machine-readable output. Exit codes are 0 for ok, 1 for findings or a refusal, and 2 for bad input.
 

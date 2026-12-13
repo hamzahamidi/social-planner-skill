@@ -50,12 +50,18 @@ class ValidateTests(unittest.TestCase):
     def test_story_may_have_empty_caption(self):
         self.assertEqual(self.run_validate([item("s", render="a.mp4", caption="", story=True)]), [])
 
-    def test_past_date_error_only_when_unverified(self):
+    def test_past_date_flagged_only_when_unverified(self):
         past = item("a", render="a.mp4", scheduled="2026-12-13T19:00")
-        self.assertTrue(any("in the past" in m for m in self.messages(self.run_validate([past]), "error")))
+        self.assertTrue(any("in the past" in m for m in self.messages(self.run_validate([past]))))
         state = replay([{"cmd": "record", "ts": "2026-12-12T10:00:00+01:00", "item": "a",
                          "platform": "instagram", "result": "uploaded", "matched": True}])
         self.assertEqual(self.run_validate([past], state=state), [])
+
+    def test_past_item_confirmed_by_last_audit_is_fine_and_unconfirmed_is_a_warning(self):
+        past = item("a", render="a.mp4", scheduled="2026-12-13T19:00")
+        state = replay([{"cmd": "audit", "ts": "2026-12-14T09:00:00+01:00", "caption_ok_items": ["a"]}])
+        self.assertEqual(self.run_validate([past], state=state), [])
+        self.assertEqual([f.level for f in self.run_validate([past])], ["warning"])
 
     def test_duplicate_hash_same_platform_is_error_cross_platform_is_not(self):
         found = self.messages(self.run_validate([item("a", render="a.mp4"), item("d", render="dup.mp4")]), "error")

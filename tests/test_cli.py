@@ -85,6 +85,13 @@ class CliTests(unittest.TestCase):
         self.assertIn("no log at", out)
         self.assertFalse(self.log.exists())
 
+    def test_audit_apply_cannot_create_the_log(self):
+        obs = write_json(self.dir, "ig.json", reading("instagram", [], range_from="2026-12-15", range_to="2026-12-15"))
+        code, out, _ = self.run_cli("--apply", "audit", str(obs))
+        self.assertEqual(code, 1)
+        self.assertIn("no log at", out)
+        self.assertFalse(self.log.exists())
+
     def test_readback_from_file(self):
         self.run_cli("--apply", "session", "start")
         self.run_cli("--apply", "next")
@@ -103,7 +110,7 @@ class CliTests(unittest.TestCase):
             self.assertIn(key, data)
         self.assertEqual(data["missing"], ["ig1"])
         self.assertEqual(data["thin_days"], [{"platform": "instagram", "day": "2026-12-16", "live": 0, "minimum": 1}])
-        self.run_cli("--apply", "audit", str(obs))
+        self.run_cli("--apply", "--new-log", "audit", str(obs))
         self.assertEqual(read_log(self.log)[-1]["caption_ok_items"], ["ig0"])
 
     def test_drafts_text_lists_replacement(self):

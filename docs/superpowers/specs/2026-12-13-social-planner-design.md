@@ -148,9 +148,10 @@ Platform UIs never show manifest ids, and the same slot can hold two languages, 
 1. **Recorded id.** If the log holds a `platform_id` for the item from an earlier `record`, match on it.
 2. **Slot plus caption.** Same scheduled minute and the same normalised caption.
 3. **Slot plus duration.** Same minute, observed caption empty or different, and exactly one unmatched manifest item whose render duration is within 0.5 s. This is reported as matched but captionless or with the wrong caption.
-4. **Ambiguous.** Anything else in a slot with several candidates is reported as ambiguous. The audit never guesses.
+4. **Slot.** One unmatched manifest item and one unmatched observed row left in the same minute are paired, and the caption check still applies.
+5. **Ambiguous.** Anything else in a slot with several candidates is reported as ambiguous. The audit never guesses.
 
-Caption normalisation: Unicode NFC, all no-break spaces (U+00A0, U+202F) become plain spaces, line endings become `\n`, runs of spaces collapse, and leading and trailing whitespace is trimmed. Comparison after normalisation is exact. An observed caption with `caption_complete: false` or ending in a "more" marker cannot verify anything. The agent must open the post and read the full text.
+Caption normalisation: Unicode NFC, all no-break spaces (U+00A0, U+202F) become plain spaces, line endings become `\n`, runs of spaces collapse, and leading and trailing whitespace is trimmed. Comparison after normalisation is exact. A caption that matches the planned text exactly is verified. Otherwise, an observed caption with `caption_complete: false` or ending in a "more" marker is reported as unreadable rather than wrong, and the agent must open the post and read the full text.
 
 ## Commands
 
@@ -158,7 +159,7 @@ All commands take `--manifest PATH`. Reports print as text by default, or as JSO
 
 | Command | Writes | What it does |
 |---|---|---|
-| `validate` | nothing | Checks schema, ids, dates and timezone, empty captions, past dates on items the log does not show as verified (error; past verified items are fine), render existence and `ffprobe` duration, size and codec. Also checks per-platform duration limits (configurable defaults) and duplicate renders: the same SHA-256 on the same platform and account under two ids is an error. |
+| `validate` | nothing | Checks schema, ids, dates and timezone, empty captions, past dates on items that neither the log nor the last audit confirms (warning), render existence and `ffprobe` duration, size and codec. Also checks per-platform duration limits (configurable defaults) and duplicate renders: the same SHA-256 on the same platform and account under two ids is an error. |
 | `audit OBSERVED...` | log entry | Matches the manifest to the observed files and reports missing items, days below `min_posts_per_day`, captionless or wrong-caption items, ghosts, unplanned live posts, and Story weeks below the minimum. |
 | `drafts OBSERVED...` | log entry | Builds the deletion list (see Drafts). |
 | `stories` | nothing | Shows Story coverage per ISO week and marks linked Stories as manual. |
@@ -195,9 +196,9 @@ Scope of counters and blocks:
 - A restriction block stops every Meta upload. YouTube and X can continue.
 - A caption-mismatch block stops every upload on every platform, because the cause may be the agent's own handling of captions.
 - Error records count toward the caps, because Meta saw the attempt.
-- A new session cannot start until `rules.meta_session_break_minutes` (default 60) after the last Meta upload of the previous session. Without this, ending and restarting a session would reset the per-session cap.
+- A new session cannot start until `rules.meta_session_break_minutes` (default 60) after the last Meta upload of any earlier session. Without this, ending and restarting a session would reset the per-session cap. A session cannot end while an item is pending.
 
-Recovery after a mismatch: once the caption is fixed in the platform UI, `record ID --result caption-fixed --caption-readback TEXT` verifies the item and clears the block if the readback matches. A caption edit is not an upload and does not count toward the caps.
+Recovery after a mismatch: once the caption is fixed in the platform UI, `record ID --result caption-fixed --caption-readback TEXT` verifies the item and clears the block if the readback matches. It is refused for an item with no recorded mismatch. A caption edit is not an upload and does not count toward the caps.
 
 What the readback compares:
 
@@ -209,7 +210,7 @@ What the readback compares:
 
 ## Dry run and the log
 
-Every command that changes state (`session`, `next`, `record`, `unblock`) is a dry run by default: it prints the entry it would write and writes nothing. `--apply` writes it. Reports are read-only, but `audit` and `drafts` append a summary entry when run with `--apply`, so `next` can use the latest audit. Each log line is one JSON object with a timestamp, command, arguments, result and the tool version. The log is append-only, and the CLI never rewrites it.
+Every command that changes state (`session`, `next`, `record`, `unblock`) is a dry run by default: it prints the entry it would write and writes nothing. `--apply` writes it. Reports are read-only, but `audit` and `drafts` append a summary entry when run with `--apply`, so `next` can use the latest audit. Each log line is one JSON object with a timestamp, command, arguments, result and the tool version. The log is append-only, and the CLI never rewrites it. An `--apply` command refuses to create a missing log unless `--new-log` is passed, so a moved or deleted log cannot silently reset the counts and blocks.
 
 ## Drafts
 
@@ -224,7 +225,7 @@ Each line on the list names the draft (platform, account, caption start, old slo
 
 ## Stories
 
-`stories` counts live and planned Stories per ISO week per platform in `stories_per_week.platforms` and flags weeks below `min` or above `max`. A Story with a `link` is marked "manual: link sticker", for Business Suite or the phone app.
+`stories` counts live and planned Stories per ISO week per platform in `stories_per_week.platforms` and flags weeks below `min` or above `max`. With observed files, it covers the weeks of their ranges and only the platforms they read. Without them, it covers the current week up to the last planned item. A Story with a `link` is marked "manual: link sticker", for Business Suite or the phone app.
 
 ## What SKILL.md tells the agent
 
