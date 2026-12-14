@@ -59,24 +59,40 @@ def _check_meta(state, rules, now):
         raise Refusal(f"24 h cap of {rules.meta_uploads_per_24h} Meta uploads reached")
 
 
-def next_item(manifest, state, now, platform=None) -> dict:
+def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
     if state.pending:
         raise Refusal(f"item {state.pending['item']} is still pending; record it first")
     mismatch = _block(state, "caption-mismatch")
     if mismatch:
         raise Refusal(f"blocked: caption-mismatch on {mismatch.get('item')}; fix the caption and record caption-fixed")
     live_ok = set((state.last_audit or {}).get("caption_ok_items", []))
-    candidates = [
-        it for it in sorted(manifest.items, key=lambda i: i.scheduled)
-        if it.id not in state.verified and it.id not in live_ok and it.scheduled > now
-        and (platform is None or it.platform == platform)
-    ]
-    if not candidates:
-        raise Refusal("nothing left to upload")
-    chosen = candidates[0]
+    if item_id is not None:
+        chosen = _named_item(manifest, state, now, platform, item_id, live_ok)
+    else:
+        candidates = [
+            it for it in sorted(manifest.items, key=lambda i: i.scheduled)
+            if it.id not in state.verified and it.id not in live_ok and it.scheduled > now
+            and (platform is None or it.platform == platform)
+        ]
+        if not candidates:
+            raise Refusal("nothing left to upload")
+        chosen = candidates[0]
     if chosen.is_meta:
         _check_meta(state, manifest.rules, now)
     return {"cmd": "next", "item": chosen.id, "platform": chosen.platform}
+
+
+def _named_item(manifest, state, now, platform, item_id, live_ok):
+    chosen = next((it for it in manifest.items if it.id == item_id), None)
+    if chosen is None:
+        raise Refusal(f"unknown item {item_id}")
+    if chosen.id in state.verified or chosen.id in live_ok:
+        raise Refusal(f"{item_id} is already verified")
+    if platform is not None and chosen.platform != platform:
+        raise Refusal(f"{item_id} is on {chosen.platform}, not {platform}")
+    if chosen.scheduled <= now:
+        raise Refusal(f"{item_id} was scheduled for a time that has passed")
+    return chosen
 
 
 def instructions(item) -> list:

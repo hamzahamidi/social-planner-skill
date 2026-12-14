@@ -54,6 +54,7 @@ def build_parser():
     p.add_argument("action", choices=["start", "end"])
     p = sub.add_parser("next", parents=[common], help="issue the next item to upload, or refuse")
     p.add_argument("--platform", choices=["youtube", "facebook", "instagram", "x"])
+    p.add_argument("--item", help="issue this item instead of the earliest pending one")
     p = sub.add_parser("record", parents=[common], help="record the result of an upload")
     p.add_argument("item")
     p.add_argument("--result", required=True, choices=list(gate.RESULTS))
@@ -163,7 +164,7 @@ def _session(ctx):
 
 
 def _next(ctx):
-    entry = gate.next_item(ctx.manifest, ctx.state, ctx.clock.now(), ctx.args.platform)
+    entry = gate.next_item(ctx.manifest, ctx.state, ctx.clock.now(), ctx.args.platform, ctx.args.item)
     item = ctx.manifest.by_id(entry["item"])
     steps = gate.instructions(item)
     if not ctx.args.apply:

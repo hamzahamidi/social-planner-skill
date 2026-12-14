@@ -43,7 +43,7 @@ Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.jso
    3. Upload that one item in the UI, to one platform, with the caption pasted exactly.
    4. Open the saved post and read the caption back in full.
    5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --apply` instead.
-   6. Repeat from step 2 until `next` refuses. Then run `session end --apply` and report.
+   6. Repeat from step 2 until `next` refuses. `next` hands out the earliest pending item. When the owner names the posts to do first, pass `--item ID` for each: the pacing rules and blocks still apply. Then run `session end --apply` and report.
 5. **Stories.** Run `stories`. Plan one or two a week. A Story with a link sticker is posted by hand, because the Instagram API cannot add link stickers. Tell the owner which ones those are.
 6. **Status.** At any time, `status` shows the session, the blocks, the pending item and the verified count.
 
@@ -57,7 +57,7 @@ audit OBSERVED.json... [--apply]
 drafts OBSERVED.json... [--apply]
 stories [OBSERVED.json...]
 session start|end --apply
-next [--platform youtube|facebook|instagram|x] --apply
+next [--platform youtube|facebook|instagram|x] [--item ID] --apply
 record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--platform-id ID] --apply
 record ID --result error --error-code CODE [--message TEXT] --apply
 record ID --result caption-fixed --caption-readback-file FILE --apply

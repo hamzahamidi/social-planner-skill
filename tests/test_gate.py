@@ -37,8 +37,8 @@ class GateTests(unittest.TestCase):
     def end(self):
         return self.apply(gate.session_end(self.state, self.clock.now()))
 
-    def next(self, platform=None):
-        return self.apply(gate.next_item(self.manifest, self.state, self.clock.now(), platform))
+    def next(self, platform=None, item_id=None):
+        return self.apply(gate.next_item(self.manifest, self.state, self.clock.now(), platform, item_id))
 
     def record(self, item_id, result="uploaded", readback=None, **kw):
         if readback is None and result in ("uploaded", "caption-fixed"):
@@ -60,6 +60,26 @@ class GateTests(unittest.TestCase):
 
     def test_next_needs_open_session_for_meta(self):
         self.assertRefused(self.next, "no open session")
+
+    def test_next_item_skips_earlier_pending_items(self):
+        self.start()
+        self.assertEqual(self.next(item_id="ig3")["item"], "ig3")
+
+    def test_next_item_keeps_every_meta_rule(self):
+        self.assertRefused(lambda: self.next(item_id="ig3"), "no open session")
+        self.start()
+        self.record(self.next(item_id="ig3")["item"])
+        self.assertRefused(lambda: self.next(item_id="ig4"), "wait 120 s after the last Meta upload")
+
+    def test_next_item_refuses_unknown_verified_past_or_other_platform(self):
+        self.start()
+        self.assertRefused(lambda: self.next(item_id="nope"), "unknown item nope")
+        self.record(self.next(item_id="ig3")["item"])
+        self.clock.advance(120)
+        self.assertRefused(lambda: self.next(item_id="ig3"), "ig3 is already verified")
+        self.assertRefused(lambda: self.next(platform="youtube", item_id="ig4"), "ig4 is on instagram, not youtube")
+        self.clock.advance(5 * 24 * 3600)
+        self.assertRefused(lambda: self.next(item_id="ig0"), "ig0 was scheduled for a time that has passed")
 
     def test_three_per_session_then_refused(self):
         self.start()

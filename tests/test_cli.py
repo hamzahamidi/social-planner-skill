@@ -56,6 +56,13 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.run_cli("session", "start", "--apply", "--new-log")[0], 0)
         self.assertEqual(len(read_log(self.log)), 1)
 
+    def test_next_item_issues_the_named_item(self):
+        self.run_cli("--apply", "session", "start")
+        code, out, _ = self.run_cli("--apply", "next", "--item", "ig2")
+        self.assertEqual(code, 0, out)
+        self.assertIn("ig2", out)
+        self.assertEqual(read_log(self.log)[-1]["item"], "ig2")
+
     def test_full_upload_loop(self):
         self.run_cli("--apply", "session", "start")
         for n in range(3):
