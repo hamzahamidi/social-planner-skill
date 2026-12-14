@@ -18,5 +18,6 @@
     "shorts"
   ],
   "homepage": "https://github.com/hamzahamidi/social-planner-skill",
-  "repository": "https://github.com/hamzahamidi/social-planner-skill"
+  "repository": "https://github.com/hamzahamidi/social-planner-skill",
+  "icon": "assets/icon.png"
 }

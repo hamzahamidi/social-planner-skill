@@ -1,3 +1,5 @@
+<img src="assets/icon.png" alt="social-planner icon" width="96">
+
 # social-planner
 
 `social-planner` is a free, open-source agent skill for creators who schedule Reels, Shorts, Stories and posts on a Facebook Page, an Instagram professional account, YouTube and X through those platforms' own web UIs. It works with Claude Code, Codex and other hosts that read Agent Skills.
