@@ -1,6 +1,6 @@
 {
   "name": "social-planner",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plan, audit and pace social posts across a Facebook Page, Instagram, YouTube and X: manifest checks, gap and draft reports, Meta upload pacing and caption readback.",
   "author": {
     "name": "social-planner contributors"
