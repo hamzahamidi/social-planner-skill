@@ -1,6 +1,6 @@
 ---
 name: social-planner
-description: Use when scheduling, auditing or cleaning up Reels, Shorts, Stories or posts across a Facebook Page, an Instagram professional account, YouTube or X through their web UIs (Meta Business Suite, YouTube Studio, X), when captions go missing after upload, when Meta shows error 1390008 or "You're temporarily blocked", when the planner fills with drafts or "Failed to publish" rows, or when the owner asks whether every day is covered.
+description: Use when scheduling, auditing or cleaning up Reels, Shorts, Stories or posts across a Facebook Page, an Instagram professional account, YouTube or X through their web UIs (Meta Business Suite, YouTube Studio, X), when captions go missing after upload, when Meta shows error 1390008 or "You're temporarily blocked", when the planner fills with drafts or "Failed to publish" rows, when a calendar mixes several products or topics or keeps repeating one, or when the owner asks whether every day is covered.
 license: MIT
 compatibility: Python 3.10 or later. ffprobe (FFmpeg) for validate. Any browser tool that can read the platform pages.
 ---
@@ -25,6 +25,17 @@ Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.jso
 | Drafts clutter the planner | Run `drafts`, show the list, and wait for an explicit yes naming those drafts. "Clean up when you can" is not a yes. Delete in the UI, then record each one with `--owner-approved`. |
 | A "Failed to publish" row sits on a day | That day is not covered. Report it as a gap. |
 
+## Agree on the mix first
+
+Do this before filling or extending a calendar, whenever the channel covers more than one product, series or language.
+
+1. Read past results per topic, such as median views, and show them to the owner.
+2. Run `mix <observed files>` to see what is already booked per topic and week.
+3. Propose a mix: how many posts a week per topic, the most posts a day, and what never runs twice in a row. Wait for the owner's yes.
+4. Set `topic` on every item and write the agreed limits under `rules` (`max_consecutive_per_topic`, `max_posts_per_day`, `max_topic_share`).
+
+An empty day is not a reason to post whatever is left over. If one topic has no unused posts, tell the owner what is missing instead of filling the days with another topic.
+
 ## Workflow
 
 1. **Validate.** Run `validate`. Fix errors before any upload.
@@ -36,6 +47,7 @@ Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.jso
    - ambiguous rows
    - ghosts
    - unplanned posts
+   - variety rules broken, and posts without a topic
    - Story weeks
 4. **Upload loop**, only after the owner agrees to the plan:
    1. Run `session start --apply`. If it is refused, report the time it gives and stop.
@@ -56,6 +68,7 @@ validate [--no-probe]
 audit OBSERVED.json... [--apply]
 drafts OBSERVED.json... [--apply]
 stories [OBSERVED.json...]
+mix [OBSERVED.json...]
 session start|end --apply
 next [--platform youtube|facebook|instagram|x] [--item ID] --apply
 record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--platform-id ID] --apply
@@ -94,14 +107,17 @@ Write one file for each platform and account screen you read:
 - `status` is `scheduled`, `published`, `draft` or `failed`. Write a row exactly as the platform labels it, even when the label looks wrong.
 - Set `range` to the days you actually read. A day outside the range is never reported as empty.
 - Set `"caption_complete": false` when you could not read the full caption. The audit then marks the caption as unreadable instead of guessing.
+- Set `topic` on live posts that are not in the manifest, using the manifest's topic names. The variety rules cannot count a post without one.
 - Include `platform_id` whenever the UI shows one, such as a post id, a video id or a URL part. It is the most reliable way to match a post.
 
 ## Manifest
 
-Each platform post is one item, with `id`, `platform`, `kind`, `render`, `caption` (or `caption_file`), `scheduled` and `language`. Items can also carry `account`, `group`, `title` (YouTube), `link`, `story` and `replaces` (the id of the item this one replaces). See `examples/manifest.json` in the repository, and the README for every field and rule.
+Each platform post is one item, with `id`, `platform`, `kind`, `render`, `caption` (or `caption_file`), `scheduled` and `language`. Items can also carry `account`, `group`, `title` (YouTube), `link`, `story`, `topic` and `replaces` (the id of the item this one replaces). See `examples/manifest.json` in the repository, and the README for every field and rule.
 
 ## Common mistakes
 
+- Filling a calendar one product at a time. Every day is covered and every post is the same.
+- Uploading past a variety warning from `next`. Tell the owner and offer a better order.
 - Reading the calendar view, which hides failed rows and drafts.
 - Copying a caption that ends in "... more" and calling it verified.
 - Starting a new session to get round the per-session cap. The CLI refuses for 60 minutes.

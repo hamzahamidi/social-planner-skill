@@ -3,11 +3,12 @@ import json
 import sys
 from datetime import datetime, timezone
 
-from . import __version__, gate, render
+from . import __version__, gate, render, variety
 from .audit import run_audit
 from .drafts import run_drafts
 from .log import LogError, append, log_path, read_log, stamp
 from .manifest import ManifestError, load_manifest
+from .match import match
 from .media import MediaError, Probe, ffprobe
 from .observed import ObservedError, load_reading
 from .state import replay
@@ -49,6 +50,8 @@ def build_parser():
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
     p = sub.add_parser("stories", parents=[common], help="Story coverage per week")
+    p.add_argument("observed", nargs="*")
+    p = sub.add_parser("mix", parents=[common], help="posts per topic per week")
     p.add_argument("observed", nargs="*")
     p = sub.add_parser("session", parents=[common], help="open or close an upload session")
     p.add_argument("action", choices=["start", "end"])
@@ -126,11 +129,14 @@ def _audit(ctx):
     report = run_audit(ctx.manifest, ctx.readings(), ctx.state, ctx.durations(), ctx.clock.now())
     ctx.emit(render.audit_text(report), render.audit_json(report))
     if ctx.args.apply:
-        append(ctx.log, {"cmd": "audit", "files": list(ctx.args.observed), "summary": report.summary(),
-                         "live_matches": report.live_matches(), "caption_ok_items": report.caption_ok_items()},
-               ctx.clock.now())
+        entry = {"cmd": "audit", "files": list(ctx.args.observed), "summary": report.summary(),
+                 "live_matches": report.live_matches(), "caption_ok_items": report.caption_ok_items()}
+        if report.other_posts:
+            entry["other_posts"] = variety.to_log(report.other_posts)
+        append(ctx.log, entry, ctx.clock.now())
     s = report.summary()
-    return 1 if any(s[k] for k in ("missing", "caption_problems", "ambiguous", "thin_days", "story_weeks_off")) else 0
+    return 1 if any(s[k] for k in ("missing", "caption_problems", "ambiguous", "thin_days", "story_weeks_off",
+                               "variety")) else 0
 
 
 def _drafts(ctx):
@@ -151,6 +157,13 @@ def _stories(ctx):
     return 1 if any(w.status != "ok" for w in weeks) else 0
 
 
+def _mix(ctx):
+    matches = match(ctx.manifest, ctx.readings(), ctx.state, ctx.durations()) if ctx.args.observed else []
+    rows = variety.weekly_mix(variety.combined_posts(ctx.manifest, matches), ctx.manifest.timezone)
+    ctx.emit(render.mix_text(rows), {"mix": rows})
+    return 0
+
+
 def _session(ctx):
     if ctx.args.action == "start":
         entry = gate.session_start(ctx.state, ctx.manifest.rules, ctx.clock.now())
@@ -167,17 +180,21 @@ def _next(ctx):
     entry = gate.next_item(ctx.manifest, ctx.state, ctx.clock.now(), ctx.args.platform, ctx.args.item)
     item = ctx.manifest.by_id(entry["item"])
     steps = gate.instructions(item)
+    warnings = variety.warnings_for(item, ctx.manifest, ctx.state)
+    warning_lines = [f"WARNING: {w}" for w in warnings]
     if not ctx.args.apply:
         ctx.write(entry)
+        if warnings and not ctx.args.json:
+            print("\n".join(warning_lines))
         return 0
     written = ctx.write(entry)
-    text = "\n".join([f"NEXT {item.id} on {item.platform}", "Caption:", item.caption, "", "Steps:"]
+    text = "\n".join([f"NEXT {item.id} on {item.platform}", *warning_lines, "Caption:", item.caption, "", "Steps:"]
                      + [f"  {n}. {s}" for n, s in enumerate(steps, 1)])
     ctx.emit(text, {"entry": written, "item": {"id": item.id, "platform": item.platform, "account": item.account,
                                                "kind": item.kind, "render": str(item.render) if item.render else None,
                                                "caption": item.caption, "title": item.title,
                                                "scheduled": iso(item.scheduled), "link": item.link},
-                    "instructions": steps})
+                    "instructions": steps, "warnings": warnings})
     return 0
 
 
@@ -248,7 +265,7 @@ def _log(ctx):
 
 
 COMMANDS = {
-    "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "session": _session,
+    "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log,
 }
 STATE_CHANGING = {"session", "next", "record", "unblock"}

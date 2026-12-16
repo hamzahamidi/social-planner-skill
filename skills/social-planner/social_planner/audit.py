@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+from . import variety
 from .stories import story_weeks
 from .match import match
 from .timeutil import local_date
@@ -16,6 +17,9 @@ class AuditReport:
     ghosts: list
     thin_days: list
     story_weeks: list = field(default_factory=list)
+    variety: list = field(default_factory=list)
+    no_topic: list = field(default_factory=list)
+    other_posts: list = field(default_factory=list)
 
     def live_matches(self) -> dict:
         return {
@@ -45,6 +49,7 @@ class AuditReport:
             "ghosts": len(self.ghosts),
             "thin_days": len(self.thin_days),
             "story_weeks_off": sum(1 for w in self.story_weeks if w.status != "ok"),
+            "variety": len(self.variety),
         }
 
 
@@ -67,6 +72,7 @@ def _thin_days(manifest, readings):
 
 def run_audit(manifest, readings, state, durations, now) -> AuditReport:
     matches = match(manifest, readings, state, durations)
+    posts = variety.combined_posts(manifest, matches)
     return AuditReport(
         matches=matches,
         missing=[m for m in matches if m.how == "missing"],
@@ -76,4 +82,7 @@ def run_audit(manifest, readings, state, durations, now) -> AuditReport:
         ghosts=[o for r in readings for o in r.items if o.status == "failed"],
         thin_days=_thin_days(manifest, readings),
         story_weeks=story_weeks(manifest, readings, now),
+        variety=variety.check(posts, manifest.rules, manifest.timezone),
+        no_topic=variety.without_topic(posts, manifest.rules),
+        other_posts=variety.unplanned_posts(matches, manifest.timezone),
     )
