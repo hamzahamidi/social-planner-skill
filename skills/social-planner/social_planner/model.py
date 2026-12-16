@@ -16,6 +16,8 @@ DEFAULT_DURATION_LIMITS = {
     "*": {"story": 60},
 }
 
+DEFAULT_TOPIC_SHARE = {"share": None, "days": 14, "min_posts": 4}
+
 
 @dataclass
 class Rules:
@@ -28,7 +30,14 @@ class Rules:
     stories_per_week: dict = field(
         default_factory=lambda: {"min": 1, "max": 2, "platforms": ["instagram", "facebook"]}
     )
+    max_consecutive_per_topic: Optional[int] = None
+    max_posts_per_day: dict = field(default_factory=dict)
+    max_topic_share: Optional[dict] = None
     duration_limits: dict = field(default_factory=lambda: {k: dict(v) for k, v in DEFAULT_DURATION_LIMITS.items()})
+
+    @property
+    def uses_topics(self) -> bool:
+        return self.max_consecutive_per_topic is not None or self.max_topic_share is not None
 
     def duration_limit(self, platform: str, kind: str) -> Optional[float]:
         for key in (platform, "*"):
@@ -52,6 +61,7 @@ class Item:
     scheduled: datetime
     link: Optional[str]
     replaces: Optional[str]
+    topic: Optional[str] = None
 
     @property
     def is_story(self) -> bool:

@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
+from . import variety
 from .media import MediaError, sha256
 
 
@@ -17,6 +18,12 @@ def validate(manifest, state, now: datetime, probe) -> list:
 
     def add(level, it, message):
         findings.append(Finding(level, it.id if it else None, message))
+
+    posts = variety.planned_posts(manifest)
+    for violation in variety.check(posts, manifest.rules, manifest.timezone):
+        add("error", None, violation.message)
+    for item_id in variety.without_topic(posts, manifest.rules):
+        add("warning", manifest.by_id(item_id), "no topic, so the variety rules cannot count it")
 
     hashes = {}
     for it in manifest.items:

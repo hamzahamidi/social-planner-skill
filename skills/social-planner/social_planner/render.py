@@ -43,6 +43,17 @@ def story_json(w):
             "planned": w.planned, "status": w.status, "manual": w.manual}
 
 
+def _violation_json(v):
+    return {"rule": v.rule, "platform": v.platform, "account": v.account, "from": v.start.isoformat(),
+            "to": v.end.isoformat(), "topic": v.topic, "posts": list(v.posts), "message": v.message}
+
+
+def mix_text(rows) -> str:
+    return "\n".join(
+        f"{r['platform']} {r['account']} {r['week']}: " + ", ".join(f"{t} {n}" for t, n in r["topics"].items())
+        for r in rows) or "No posts."
+
+
 def audit_json(report) -> dict:
     return {
         "summary": report.summary(),
@@ -53,6 +64,8 @@ def audit_json(report) -> dict:
         "ghosts": [_observed_json(o) for o in report.ghosts],
         "unplanned": [_observed_json(o) for o in report.unplanned],
         "story_weeks": [story_json(w) for w in report.story_weeks],
+        "variety": [_violation_json(v) for v in report.variety],
+        "no_topic": report.no_topic,
     }
 
 
@@ -86,6 +99,8 @@ def audit_text(report) -> str:
         f"{w.platform} {w.iso_year}-W{w.iso_week:02d}: {max(w.live, w.planned)} ({w.status})"
         for w in report.story_weeks if w.status != "ok"
     ])
+    section("Variety rules broken", [v.message for v in report.variety])
+    section("No topic, so the variety rules cannot count them", report.no_topic)
     return "\n".join(lines)
 
 

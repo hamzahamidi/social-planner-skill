@@ -13,7 +13,7 @@ LIVE = ("scheduled", "published")
 READING_KEYS = {"platform", "account", "read_at", "source", "range", "items"}
 ITEM_KEYS = {
     "platform_id", "status", "kind", "scheduled", "caption", "caption_complete",
-    "duration_s", "has_link_sticker", "note",
+    "duration_s", "has_link_sticker", "note", "topic",
 }
 
 
@@ -36,6 +36,7 @@ class ObservedItem:
     duration_s: Optional[float]
     has_link_sticker: bool
     index: int
+    topic: Optional[str] = None
 
     @property
     def live(self) -> bool:
@@ -107,6 +108,10 @@ def load_reading(path: Path, tz: ZoneInfo) -> Reading:
                 scheduled = parse_local(raw["scheduled"], tz)
             except ValueError:
                 problems.append(f"{label}: scheduled {raw['scheduled']!r} is not an ISO date and time")
+        topic = raw.get("topic")
+        if topic is not None and (not isinstance(topic, str) or not topic.strip()):
+            problems.append(f"{label}: topic must be text")
+            topic = None
         items.append(ObservedItem(
             platform=platform,
             account=account,
@@ -119,6 +124,7 @@ def load_reading(path: Path, tz: ZoneInfo) -> Reading:
             duration_s=raw.get("duration_s"),
             has_link_sticker=bool(raw.get("has_link_sticker")),
             index=index,
+            topic=topic.strip() if topic else None,
         ))
     if problems:
         raise ObservedError(problems)

@@ -15,6 +15,7 @@ Scheduling dozens of Reels and Shorts by driving a browser goes wrong in the sam
 - **Stale drafts.** Replacing scheduled Reels leaves drafts and "Failed to publish" rows that look like coverage but publish nothing.
 - **Unnoticed gaps.** Empty days go unnoticed until they pass.
 - **No Stories.** Stories get forgotten because nothing plans them.
+- **No variety.** Empty days get filled one product or series at a time, so followers see the same thing for days.
 
 The planner turns each of these into a check or a refusal.
 
@@ -26,6 +27,7 @@ The planner turns each of these into a check or a refusal.
 | `audit` | Compares the manifest with what the agent read on each platform. Reports missing posts, days below your minimum, captionless or wrong captions, ambiguous rows, ghosts and unplanned posts |
 | `drafts` | Lists drafts whose replacement is verified and live, each with its replacement, plus the drafts to keep and why. It deletes nothing |
 | `stories` | Story coverage per week, with the ones that need a link sticker marked as manual |
+| `mix` | Posts per topic per week on each platform and account. Give it observed files to include what is already live |
 | `session`, `next`, `record` | The upload gate. It issues one upload at a time, paces Meta, and verifies the caption read back from the platform |
 | `unblock`, `status`, `log` | Lift a block on the owner's word, see where things stand, and read the action log |
 
@@ -131,6 +133,7 @@ The drafts list offers one stale draft for deletion, with its replacement. Delet
 | `group` | no | Ties together the same video on several platforms |
 | `title` | no | YouTube title, checked in the read-back |
 | `link` | no | `validate` checks the caption contains it. On a Story it marks a link sticker, which you post by hand |
+| `topic` | no | What the post is about, such as a product or series. The variety rules count it |
 | `replaces` | no | Id of the item this one replaces, so its old draft can be listed |
 
 These rules can be overridden under `rules`, with their defaults:
@@ -144,7 +147,30 @@ These rules can be overridden under `rules`, with their defaults:
 | `restriction_codes` | `["1390008", "368"]` |
 | `min_posts_per_day` | per platform, off by default |
 | `stories_per_week` | `{"min": 1, "max": 2, "platforms": ["instagram", "facebook"]}` |
+| `max_consecutive_per_topic` | off. `1` means the same topic never runs twice in a row |
+| `max_posts_per_day` | per platform, off by default, such as `{"youtube": 1}` |
+| `max_topic_share` | off. `{"share": 0.6, "days": 14, "min_posts": 4}` caps a topic at 60% of any 14 days that hold at least 4 posts. `days` and `min_posts` default to those values |
 | `duration_limits` | per platform and kind, warnings only. See [platform notes](docs/platform-notes.md) |
+
+## Keeping a mix of topics
+
+Give each item a `topic`, set the limits you want, and the planner flags a calendar that repeats itself:
+
+```json
+"rules": {
+  "max_consecutive_per_topic": 1,
+  "max_posts_per_day": {"youtube": 1},
+  "max_topic_share": {"share": 0.6}
+}
+```
+
+- The rules apply to each platform and account separately. Stories do not count.
+- Two topics that strictly alternate can pass 50% in a window with an odd number of posts, so leave some room in `share`.
+- `validate` checks the manifest alone and fails on a broken rule.
+- `audit` also counts live posts that are not in the manifest. Label those with `topic` in the observed file. Posts without a topic are listed, because the rules cannot count them.
+- `next` warns when the item it issues breaks a rule, and still issues it. It remembers the live posts from the last `audit --apply`.
+
+Without `topic` and these rules, nothing changes.
 
 ## How the audit matches posts
 

@@ -3,12 +3,12 @@ from dataclasses import fields
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .model import KINDS, PLATFORMS, Item, Manifest, Rules
+from .model import DEFAULT_TOPIC_SHARE, KINDS, PLATFORMS, Item, Manifest, Rules
 from .timeutil import parse_local
 
 ITEM_KEYS = {
     "id", "group", "platform", "account", "kind", "render", "caption", "caption_file",
-    "title", "language", "scheduled", "link", "story", "replaces",
+    "title", "language", "scheduled", "link", "story", "replaces", "topic",
 }
 TOP_KEYS = {"version", "timezone", "rules", "items"}
 
@@ -17,6 +17,29 @@ class ManifestError(Exception):
     def __init__(self, problems):
         self.problems = list(problems)
         super().__init__("\n".join(self.problems))
+
+
+def _is_count(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 1
+
+
+def _check_variety_rules(rules, problems):
+    if rules.max_consecutive_per_topic is not None and not _is_count(rules.max_consecutive_per_topic):
+        problems.append("rules: max_consecutive_per_topic must be a whole number of at least 1")
+    per_day = rules.max_posts_per_day
+    if not isinstance(per_day, dict) or any(k not in PLATFORMS or not _is_count(v) for k, v in per_day.items()):
+        problems.append("rules: max_posts_per_day must map a platform to a whole number of at least 1")
+    if rules.max_topic_share is None:
+        return
+    if not isinstance(rules.max_topic_share, dict) or set(rules.max_topic_share) - set(DEFAULT_TOPIC_SHARE):
+        problems.append("rules: max_topic_share takes share, days and min_posts")
+        return
+    rules.max_topic_share = {**DEFAULT_TOPIC_SHARE, **rules.max_topic_share}
+    share = rules.max_topic_share["share"]
+    if not isinstance(share, (int, float)) or isinstance(share, bool) or not 0 < share <= 1:
+        problems.append("rules: max_topic_share needs a share above 0 and up to 1, such as 0.5")
+    if not _is_count(rules.max_topic_share["days"]) or not _is_count(rules.max_topic_share["min_posts"]):
+        problems.append("rules: max_topic_share days and min_posts must be whole numbers of at least 1")
 
 
 def _load_rules(raw, problems):
@@ -32,6 +55,7 @@ def _load_rules(raw, problems):
             rules.stories_per_week.update(value)
         else:
             setattr(rules, key, value)
+    _check_variety_rules(rules, problems)
     rules.restriction_codes = [str(c) for c in rules.restriction_codes]
     return rules
 
@@ -62,6 +86,10 @@ def _load_item(raw, base, tz, problems):
         scheduled = parse_local(str(raw.get("scheduled")), tz)
     except (ValueError, TypeError):
         problems.append(f"{label}: scheduled {raw.get('scheduled')!r} is not an ISO date and time")
+    topic = raw.get("topic")
+    if topic is not None and (not isinstance(topic, str) or not topic.strip()):
+        problems.append(f"{label}: topic must be text")
+        topic = None
     render = raw.get("render")
     return Item(
         id=item_id or "",
@@ -76,6 +104,7 @@ def _load_item(raw, base, tz, problems):
         scheduled=scheduled,
         link=raw.get("link"),
         replaces=raw.get("replaces"),
+        topic=topic.strip() if topic else None,
     )
 
 
