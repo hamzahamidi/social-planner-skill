@@ -1,4 +1,4 @@
-{"ts": "2026-12-13T10:00:00+01:00", "version": "0.1.0", "cmd": "session-start", "id": "s20261213T100000"}
-{"ts": "2026-12-13T10:01:00+01:00", "version": "0.1.0", "cmd": "next", "item": "tide-6-en-ig", "platform": "instagram"}
-{"ts": "2026-12-13T10:04:00+01:00", "version": "0.1.0", "cmd": "record", "item": "tide-6-en-ig", "platform": "instagram", "result": "uploaded", "platform_id": "IG-1201", "matched": true}
-{"ts": "2026-12-13T10:05:00+01:00", "version": "0.1.0", "cmd": "session-end", "id": "s20261213T100000"}
+{"ts": "2026-12-13T10:00:00+01:00", "version": "0.3.0", "schema": 2, "cmd": "session-start", "id": "s20261213T100000"}
+{"ts": "2026-12-13T10:01:00+01:00", "version": "0.3.0", "schema": 2, "cmd": "next", "item": "tide-6-en-ig", "platform": "instagram"}
+{"ts": "2026-12-13T10:04:00+01:00", "version": "0.3.0", "schema": 2, "cmd": "record", "item": "tide-6-en-ig", "platform": "instagram", "result": "uploaded", "platform_id": "IG-1201", "matched": true}
+{"ts": "2026-12-13T10:05:00+01:00", "version": "0.3.0", "schema": 2, "cmd": "session-end", "id": "s20261213T100000"}
