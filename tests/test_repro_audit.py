@@ -73,24 +73,24 @@ class CliRepro(unittest.TestCase):
         self.assertEqual(self.run_cli("record", "ig1", "--result", "uploaded", "--caption-readback", "C1",
                                       "--apply")[0], 0)
 
-    def test_A2_a_torn_last_line_stops_every_command_including_status(self):
-        """Expected after the fix: read-only commands report the torn tail; doctor can quarantine it."""
+    def test_A2_a_torn_last_line_warns_on_reads_and_stops_writes(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         with self.log.open("a", encoding="utf-8") as fh:
             fh.write('{"ts": "2026-12-14T10:00:05+01:00", "cmd": "ne')
-        code, _, err = self.run_cli("status")
+        code, out, err = self.run_cli("status")
+        self.assertEqual(code, 0)
+        self.assertIn("incomplete write", err)
+        self.assertIn("Session: s", out)
+        code, _, err = self.run_cli("next", "--apply")
         self.assertEqual(code, 2)
-        self.assertIn("is not valid JSON", err)
+        self.assertIn("incomplete write", err)
 
-    def test_A2_append_after_a_missing_newline_glues_two_entries(self):
-        """Expected after the fix: append starts on a new line whatever the file ends with."""
+    def test_A2_append_after_a_missing_newline_starts_a_new_line(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         self.log.write_text(self.log.read_text(encoding="utf-8").rstrip("\n"), encoding="utf-8")
         self.clock.advance(5)
         self.run_cli("next", "--apply")
-        code, _, err = self.run_cli("status")
-        self.assertEqual(code, 2)
-        self.assertIn("line 1 is not valid JSON", err)
+        self.assertEqual([e["cmd"] for e in read_log(self.log)], ["session-start", "next"])
 
     def test_A3_a_second_manifest_folder_gets_a_fresh_meta_budget(self):
         """Expected after the fix: the 24 h count is per Meta login, whatever the manifest."""
@@ -107,12 +107,12 @@ class CliRepro(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("NEXT b", out)
 
-    def test_A10_log_entry_without_ts_is_a_traceback(self):
-        """Expected after the fix: exit 2 with the line number, like any other bad line."""
+    def test_A10_log_entry_without_ts_exits_2_with_the_line(self):
         self.log.write_text('{"cmd": "record", "item": "ig0", "platform": "instagram", "result": "error"}\n',
                             encoding="utf-8")
-        with self.assertRaises(KeyError):
-            self.run_cli("status")
+        code, _, err = self.run_cli("status")
+        self.assertEqual(code, 2)
+        self.assertIn("line 1 has no valid ts", err)
 
 
 class GateRepro(unittest.TestCase):
@@ -160,15 +160,16 @@ class GateRepro(unittest.TestCase):
         self.clock.advance(120)
         self.assertEqual(self.next()["item"], first["item"])
 
-    def test_A6_unblocking_a_caption_mismatch_reissues_an_uploaded_item(self):
-        """Expected after the fix: an uploaded item is never issued again; it needs caption-fixed or a decision."""
+    def test_A6_an_uploaded_item_is_never_issued_again(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         entry = self.record(first["item"], "uploaded", readback="Something else")
         self.assertEqual(entry["block"]["kind"], "caption-mismatch")
         self.apply(gate.unblock(self.state, "owner said go on"))
         self.clock.advance(120)
-        self.assertEqual(self.next()["item"], first["item"])
+        self.assertNotEqual(self.next()["item"], first["item"])
+        with self.assertRaises(Refusal):
+            gate.next_item(self.manifest, replay(self.entries[:-1]), self.clock.now(), item_id=first["item"])
 
     def test_A7_verified_stays_verified_after_the_caption_changes(self):
         """Expected after the fix: verified is bound to a content hash; an edited item shows as changed."""
@@ -207,16 +208,17 @@ class GateRepro(unittest.TestCase):
         self.apply({"cmd": "audit", "caption_ok_items": [], "live_matches": {}, "summary": {"missing": 1}})
         self.assertIn("ig0", self.state.verified)
 
-    def test_A14_unblock_without_kind_also_lifts_a_restriction(self):
-        """Expected after the fix: unblock names the block it lifts; a restriction needs its own unblock."""
+    def test_A14_unblock_must_name_a_restriction(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         self.record(first["item"], "error", code="1390008")
         self.apply({"cmd": "record", "item": "ig1", "platform": "instagram", "result": "uploaded", "matched": False,
                     "block": {"kind": "caption-mismatch", "item": "ig1"}})
         self.assertEqual({b["kind"] for b in self.state.blocks}, {"restriction", "caption-mismatch"})
-        self.apply(gate.unblock(self.state, "owner fixed the caption"))
-        self.assertEqual(self.state.blocks, [])
+        with self.assertRaises(Refusal):
+            gate.unblock(self.state, "owner fixed the caption")
+        self.apply(gate.unblock(self.state, "owner fixed the caption", "caption-mismatch"))
+        self.assertEqual([b["kind"] for b in self.state.blocks], ["restriction"])
 
     def test_A15_an_error_that_uploaded_nothing_takes_a_24h_slot(self):
         """Expected after the fix: a refusal by the composer (such as the Facebook link limit) is not an upload."""
@@ -254,8 +256,7 @@ class ObservationRepro(CliRepro):
         report = json.loads(self.run_cli("audit", path, "--json")[1])
         self.assertEqual((report["summary"]["matched"], report["summary"]["missing"]), (4, 0))
 
-    def test_A12_a_narrower_audit_drops_live_items_and_next_reissues_them(self):
-        """Expected after the fix: live evidence is kept per item, not replaced by the latest audit."""
+    def test_A12_a_narrower_audit_keeps_live_items_of_other_platforms(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         full = write_json(self.dir, "ig.json", reading("instagram", [
             seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(4)]))
@@ -264,16 +265,34 @@ class ObservationRepro(CliRepro):
         other = write_json(self.dir, "yt.json", reading("youtube", []))
         self.run_cli("audit", str(other), "--apply")
         code, out, _ = self.run_cli("next", "--apply")
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 1)
+        self.assertIn("nothing left", out)
+
+    def test_A12_an_audit_that_no_longer_sees_an_item_reopens_it(self):
+        """Still open until M2: a reading that misses a live post makes next reissue it. Expected after M2:
+        a post seen live stays live until a fresh reading of the full channel shows it gone."""
+        self.run_cli("session", "start", "--apply", "--new-log")
+        full = write_json(self.dir, "ig.json", reading("instagram", [
+            seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(4)]))
+        self.run_cli("audit", str(full), "--apply")
+        fewer = write_json(self.dir, "ig2.json", reading("instagram", [
+            seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(1, 4)]))
+        self.run_cli("audit", str(fewer), "--apply")
+        code, out, _ = self.run_cli("next", "--apply")
         self.assertIn("NEXT ig0", out)
 
-    def test_A13_validate_accepts_a_nonexistent_local_time(self):
-        """Expected after the fix: validate reports 02:30 on 28 March 2027, which Europe/Paris skips."""
-        self.manifest = write_manifest(self.dir, [{"id": "dst", "platform": "instagram", "kind": "post",
-                                                   "caption": "Hi", "scheduled": "2027-03-28T02:30"}])
-        code, out, _ = self.run_cli("validate", "--no-probe")
-        self.assertEqual(code, 0)
-        self.assertNotIn("02:30", out)
+    def test_A13_validate_rejects_nonexistent_and_repeated_local_times(self):
+        def check(scheduled):
+            self.manifest = write_manifest(self.dir, [{"id": "dst", "platform": "instagram", "kind": "post",
+                                                       "caption": "Hi", "scheduled": scheduled}])
+            return self.run_cli("validate", "--no-probe")
+        code, out, _ = check("2027-03-28T02:30")
+        self.assertEqual(code, 1)
+        self.assertIn("does not exist", out)
+        code, out, _ = check("2027-10-31T02:30")
+        self.assertEqual(code, 1)
+        self.assertIn("occurs twice", out)
+        self.assertEqual(check("2027-10-31T02:30+01:00")[0], 0)
 
 if __name__ == "__main__":
     unittest.main()

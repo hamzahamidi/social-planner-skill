@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 from social_planner.manifest import ManifestError, load_manifest
 from social_planner.timeutil import local_date
@@ -16,6 +17,14 @@ class ManifestTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_missing_time_zone_database_says_how_to_install_it(self):
+        path = write_manifest(self.dir, [item("a")])
+        with mock.patch("social_planner.manifest.ZoneInfo", side_effect=__import__("zoneinfo").ZoneInfoNotFoundError), \
+                mock.patch("social_planner.manifest.available_timezones", return_value=set()):
+            with self.assertRaises(ManifestError) as caught:
+                load_manifest(path)
+        self.assertIn("pip install tzdata", "\n".join(caught.exception.problems))
+
     def test_loads_minimal_manifest(self):
         m = load_manifest(write_manifest(self.dir, [item("a")]))
         self.assertEqual(len(m.items), 1)
@@ -24,7 +33,7 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(m.rules.meta_gap_seconds, 120)
         self.assertEqual(m.rules.meta_uploads_per_24h, 10)
         self.assertEqual(m.rules.meta_session_break_minutes, 60)
-        self.assertEqual(m.rules.restriction_codes, ["1390008", "368"])
+        self.assertEqual(m.rules.restriction_codes, ["1390008", "368", "temporarily-blocked"])
         self.assertTrue(m.items[0].is_meta)
         self.assertIs(m.by_id("a"), m.items[0])
 

@@ -1,7 +1,8 @@
 import json
 from dataclasses import fields
 from pathlib import Path
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from datetime import timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from .model import DEFAULT_TOPIC_SHARE, KINDS, PLATFORMS, Item, Manifest, Rules
 from .timeutil import parse_local
@@ -125,8 +126,11 @@ def load_manifest(path: Path) -> Manifest:
     try:
         tz = ZoneInfo(data.get("timezone") or "")
     except (ZoneInfoNotFoundError, ValueError):
-        problems.append(f"timezone {data.get('timezone')!r} is not an IANA zone name")
-        tz = ZoneInfo("UTC")
+        if not available_timezones():
+            problems.append("this system has no time zone database; run: python -m pip install tzdata")
+        else:
+            problems.append(f"timezone {data.get('timezone')!r} is not an IANA zone name")
+        tz = timezone.utc
     rules = _load_rules(data.get("rules"), problems)
     items = [_load_item(raw, path.parent, tz, problems) for raw in data.get("items", [])]
     seen = set()

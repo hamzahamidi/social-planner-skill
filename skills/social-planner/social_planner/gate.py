@@ -65,13 +65,14 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
     mismatch = _block(state, "caption-mismatch")
     if mismatch:
         raise Refusal(f"blocked: caption-mismatch on {mismatch.get('item')}; fix the caption and record caption-fixed")
-    live_ok = set((state.last_audit or {}).get("caption_ok_items", []))
+    live_ok = set(state.live_ok)
     if item_id is not None:
         chosen = _named_item(manifest, state, now, platform, item_id, live_ok)
     else:
         candidates = [
             it for it in sorted(manifest.items, key=lambda i: i.scheduled)
-            if it.id not in state.verified and it.id not in live_ok and it.scheduled > now
+            if it.id not in state.verified and it.id not in state.uploaded and it.id not in live_ok
+            and it.scheduled > now
             and (platform is None or it.platform == platform)
         ]
         if not candidates:
@@ -88,6 +89,12 @@ def _named_item(manifest, state, now, platform, item_id, live_ok):
         raise Refusal(f"unknown item {item_id}")
     if chosen.id in state.verified or chosen.id in live_ok:
         raise Refusal(f"{item_id} is already verified")
+    if chosen.id in state.uploaded:
+        ids = ", ".join(sorted(state.uploaded[chosen.id]))
+        raise Refusal(
+            f"{item_id} was already uploaded as {ids}; never upload it again. Fix the caption and record "
+            "caption-fixed, or, once the owner has deleted that post, record draft-deleted with its platform id "
+            "and --owner-approved")
     if platform is not None and chosen.platform != platform:
         raise Refusal(f"{item_id} is on {chosen.platform}, not {platform}")
     if chosen.scheduled <= now:
@@ -152,6 +159,11 @@ def unblock(state, reason, kind=None) -> dict:
         raise Refusal("no active block")
     if not reason or not reason.strip():
         raise Refusal("a reason is required: quote the owner's instruction")
+    kinds = sorted({b["kind"] for b in state.blocks})
+    if kind is None and ("restriction" in kinds or len(kinds) > 1):
+        raise Refusal(f"name the block to lift with --kind: active blocks are {', '.join(kinds)}")
+    if kind is not None and kind not in kinds:
+        raise Refusal(f"no {kind} block is active; active blocks are {', '.join(kinds)}")
     entry = {"cmd": "unblock", "reason": reason.strip()}
     if kind:
         entry["kind"] = kind

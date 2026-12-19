@@ -11,10 +11,13 @@ class State:
     pending: Optional[dict] = None
     meta_uploads: list = field(default_factory=list)
     verified: dict = field(default_factory=dict)
+    uploaded: dict = field(default_factory=dict)
     platform_ids: dict = field(default_factory=dict)
     blocks: list = field(default_factory=list)
     deleted_drafts: list = field(default_factory=list)
     last_audit: Optional[dict] = None
+    live_ok: dict = field(default_factory=dict)
+    other_posts: dict = field(default_factory=dict)
 
     def session_meta_uploads(self) -> list:
         if not self.session:
@@ -41,15 +44,43 @@ def _apply_record(state: State, entry: dict) -> None:
             "session": state.session["id"] if state.session else None,
             "item": item,
         })
+    if result == "uploaded":
+        state.uploaded.setdefault(item, set()).add(entry.get("platform_id") or "?")
     if result in ("uploaded", "caption-fixed") and entry.get("matched"):
         state.verified[item] = {"platform_id": entry.get("platform_id"), "ts": entry["ts"]}
         state.blocks = [b for b in state.blocks if not (b["kind"] == "caption-mismatch" and b.get("item") == item)]
+    if result == "draft-deleted" and item in state.uploaded:
+        state.uploaded[item].discard(entry.get("platform_id"))
+        if not state.uploaded[item]:
+            del state.uploaded[item]
     if result == "draft-deleted":
         state.deleted_drafts.append({"item": item, "platform_id": entry.get("platform_id"), "ts": entry["ts"]})
     if entry.get("block"):
         block = dict(entry["block"])
         block["ts"] = entry["ts"]
         state.blocks.append(block)
+
+
+def _apply_audit(state: State, entry: dict) -> None:
+    ok = set(entry.get("caption_ok_items", []))
+    if "covered_items" in entry:
+        for item in entry["covered_items"]:
+            if item in ok:
+                state.live_ok[item] = entry["ts"]
+            else:
+                state.live_ok.pop(item, None)
+    else:
+        for item in ok:
+            state.live_ok[item] = entry["ts"]
+    posts = entry.get("other_posts", [])
+    if "channels_read" in entry:
+        for platform, account in entry["channels_read"]:
+            state.other_posts[(platform, account)] = [
+                p for p in posts if (p["platform"], p["account"]) == (platform, account)]
+    else:
+        state.other_posts = {}
+        for p in posts:
+            state.other_posts.setdefault((p["platform"], p["account"]), []).append(p)
 
 
 def replay(entries: list) -> State:
@@ -69,4 +100,5 @@ def replay(entries: list) -> State:
             state.blocks = [b for b in state.blocks if kind and b["kind"] != kind]
         elif cmd == "audit":
             state.last_audit = entry
+            _apply_audit(state, entry)
     return state

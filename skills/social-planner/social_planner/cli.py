@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from . import __version__, gate, render, variety
 from .audit import run_audit
 from .drafts import run_drafts
-from .log import LogError, append, log_path, read_log, stamp
+from .log import LogError, TornTail, append, log_path, read_log, stamp
 from .manifest import ManifestError, load_manifest
 from .match import match
 from .media import MediaError, Probe, ffprobe
@@ -83,7 +83,12 @@ class Context:
         self.clock = clock
         self.manifest = load_manifest(args.manifest)
         self.log = log_path(self.manifest)
-        self.entries = read_log(self.log)
+        self.torn = None
+        try:
+            self.entries = read_log(self.log)
+        except TornTail as torn:
+            self.torn = torn
+            self.entries = torn.entries
         self.state = replay(self.entries)
         self.probe = probe
 
@@ -126,11 +131,14 @@ def _validate(ctx):
 
 
 def _audit(ctx):
-    report = run_audit(ctx.manifest, ctx.readings(), ctx.state, ctx.durations(), ctx.clock.now())
+    readings = ctx.readings()
+    report = run_audit(ctx.manifest, readings, ctx.state, ctx.durations(), ctx.clock.now())
     ctx.emit(render.audit_text(report), render.audit_json(report))
     if ctx.args.apply:
         entry = {"cmd": "audit", "files": list(ctx.args.observed), "summary": report.summary(),
-                 "live_matches": report.live_matches(), "caption_ok_items": report.caption_ok_items()}
+                 "live_matches": report.live_matches(), "caption_ok_items": report.caption_ok_items(),
+                 "covered_items": sorted({m.item.id for m in report.matches if m.item is not None}),
+                 "channels_read": sorted({(r.platform, r.account) for r in readings})}
         if report.other_posts:
             entry["other_posts"] = variety.to_log(report.other_posts)
         append(ctx.log, entry, ctx.clock.now())
@@ -279,6 +287,10 @@ def main(argv=None, clock=None, probe=None) -> int:
     clock = clock or SystemClock()
     try:
         ctx = Context(args, clock, probe or ffprobe)
+        if ctx.torn:
+            if args.apply and args.command in LOG_WRITING:
+                raise ctx.torn
+            print(f"WARNING: {ctx.torn}", file=sys.stderr)
         if args.apply and args.command in LOG_WRITING and not ctx.log.exists() and not args.new_log:
             raise gate.Refusal(
                 f"no log at {ctx.log}; uploads must be counted in the existing log. "

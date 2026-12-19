@@ -18,7 +18,7 @@ Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.jso
 | Situation | What you do |
 |---|---|
 | `next` says REFUSED | Stop that platform. Report the reason to the owner. Do not work around it: no other browser, no phone app, no other account. A pacing refusal (session cap, gap, 24 h cap) ends on its own; continue after it only if the owner asked for the whole batch. A block never ends on its own. |
-| A record sets a `restriction` block (error 1390008, 368, or any "temporarily blocked") | Stop every Facebook and Instagram upload. Never retry and never schedule a retry. Uploads resume only after the owner tells you to run `unblock`, and you quote their words in `--reason`. YouTube and X can go on with `next --platform youtube` or `--platform x`. |
+| A record sets a `restriction` block (error 1390008, 368, or `--error-code temporarily-blocked`) | Stop every Facebook and Instagram upload. Never retry and never schedule a retry. Uploads resume only after the owner tells you to run `unblock --kind restriction`, and you quote their words in `--reason`. YouTube and X can go on with `next --platform youtube` or `--platform x`. |
 | A record sets a `caption-mismatch` block | Stop all uploads. Tell the owner what the platform shows against what was planned. Fix it only with their go-ahead, then read it back and record `caption-fixed`. `caption-fixed` only works on an item with a recorded mismatch. |
 | A toast says "scheduled" | The upload is not verified yet. Open the saved post, read the full caption, and pass it to `record`. |
 | A reel goes to both Facebook and Instagram | Make two separate uploads, one platform each. Never use one composer for both. That is where captions get dropped. If it already happened, read both posts and run `audit --apply`: a post whose caption matches counts as done, and a mismatch goes to the owner. |
@@ -54,7 +54,7 @@ An empty day is not a reason to post whatever is left over. If one topic has no 
    2. Run `next --apply`. It prints one item, its caption and the steps.
    3. Upload that one item in the UI, to one platform, with the caption pasted exactly.
    4. Open the saved post and read the caption back in full.
-   5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --apply` instead.
+   5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --apply` instead. When the page says you are blocked or limited but shows no code, use `--error-code temporarily-blocked`: other codes do not stop uploads.
    6. Repeat from step 2 until `next` refuses. `next` hands out the earliest pending item. When the owner names the posts to do first, pass `--item ID` for each: the pacing rules and blocks still apply. Then run `session end --apply` and report.
 5. **Stories.** Run `stories`. Plan one or two a week. A Story with a link sticker is posted by hand, because the Instagram API cannot add link stickers. Tell the owner which ones those are.
 6. **Status.** At any time, `status` shows the session, the blocks, the pending item and the verified count.

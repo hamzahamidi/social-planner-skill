@@ -39,7 +39,7 @@ The planner turns each of these into a check or a refusal.
 - error records count toward these limits
 
 **Blocks:**
-- A restriction error (1390008 or 368) blocks Meta uploads until the owner says otherwise.
+- A restriction error (1390008, 368, or `temporarily-blocked` for a block message without a code) blocks Meta uploads until the owner says otherwise.
 - A caption that does not match its read-back blocks every upload.
 - There is no retry command.
 
@@ -51,7 +51,7 @@ The planner turns each of these into a check or a refusal.
 
 ## Install
 
-You need Python 3.10 or later, and `ffprobe` from [FFmpeg](https://ffmpeg.org/download.html) for `validate`. There are no Python packages to install.
+You need Python 3.10 or later, and `ffprobe` from [FFmpeg](https://ffmpeg.org/download.html) for `validate`. There are no Python packages to install, except on Windows, which ships without a time zone database: run `python -m pip install tzdata` once.
 
 **Claude Code**, as a plugin from this repository:
 
@@ -144,7 +144,7 @@ These rules can be overridden under `rules`, with their defaults:
 | `meta_gap_seconds` | 120 |
 | `meta_uploads_per_24h` | 10 |
 | `meta_session_break_minutes` | 60 |
-| `restriction_codes` | `["1390008", "368"]` |
+| `restriction_codes` | `["1390008", "368", "temporarily-blocked"]` |
 | `min_posts_per_day` | per platform, off by default |
 | `stories_per_week` | `{"min": 1, "max": 2, "platforms": ["instagram", "facebook"]}` |
 | `max_consecutive_per_topic` | off. `1` means the same topic never runs twice in a row |
