@@ -60,6 +60,11 @@ def _load_rules(raw, problems):
         else:
             setattr(rules, key, value)
     _check_variety_rules(rules, problems)
+    quota = rules.link_quota
+    if not isinstance(quota, dict) or any(
+            p not in ("facebook", "instagram") or isinstance(n, bool) or not isinstance(n, int) or n < 0
+            for p, n in quota.items()):
+        problems.append('rules: link_quota must map facebook or instagram to a whole number, such as {"facebook": 8}')
     rules.restriction_codes = [str(c) for c in rules.restriction_codes]
     return rules
 

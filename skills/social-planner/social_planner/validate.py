@@ -30,6 +30,8 @@ def validate(manifest, state, now: datetime, probe) -> list:
     for item_id in variety.without_topic(posts, manifest.rules):
         add("warning", manifest.by_id(item_id), "no topic, so the variety rules cannot count it")
 
+    for level, message in link_findings(manifest):
+        add(level, None, message)
     hashes = {}
     for it in manifest.items:
         problem = local_time_problem(it.scheduled)
@@ -149,4 +151,20 @@ def media_findings(it, info) -> list:
         report(entry, f"{info.size_bytes / 1048576:.0f} MB is over {entry.value} MB")
     if unchecked:
         found.append(("warning", "not checked, FFmpeg could not measure it: " + ", ".join(unchecked)))
+    return found
+
+
+def link_findings(manifest) -> list:
+    counts = {}
+    for it in manifest.items:
+        if it.link:
+            key = (it.platform, it.scheduled.astimezone(manifest.timezone).strftime("%Y-%m"))
+            counts[key] = counts.get(key, 0) + 1
+    found = []
+    for (platform, month), count in sorted(counts.items()):
+        entry = requirements.find("link_quota", platform)
+        limit = manifest.rules.link_quota.get(platform, entry.value if entry else None)
+        if limit is not None and count > limit:
+            cite = f" ({entry.cite()})" if entry else ""
+            found.append(("warning", f"{count} {platform} posts with a link are planned in {month}, over {limit}{cite}"))
     return found

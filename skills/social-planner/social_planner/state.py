@@ -55,6 +55,8 @@ def _apply_record(state: State, entry: dict) -> None:
             "ts": _ts(entry),
             "session": entry["session"] if "session" in entry else (state.session["id"] if state.session else None),
             "item": item,
+            "platform": entry.get("platform"),
+            "link": bool(entry.get("link")),
         })
     if result == "uploaded":
         state.uploaded.setdefault(item, set()).add(entry.get("platform_id") or "?")
