@@ -197,6 +197,19 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(len([e for e in read_log(log) if "schema" not in e]), len(LEGACY))
 
+    def test_migration_markers_use_the_full_path(self):
+        first, _ = self.legacy()
+        second = self.make("second", [item(n, caption=n.upper(), scheduled="2026-12-20T19:00") for n in "abcd"])
+        (second.parent / "planner-log.jsonl").write_text("".join(json.dumps(e) + "\n" for e in LEGACY),
+                                                       encoding="utf-8")
+        self.clock.current = self.clock.current.replace(hour=9)
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(first.parent)
+        self.assertEqual(self.run_cli("manifest.json", "doctor", "--migrate", "--apply")[0], 0)
+        os.chdir(second.parent)
+        self.assertIn("predate the login ledger", self.run_cli("manifest.json", "status")[2])
+
     def test_migration_does_not_lift_a_newer_restriction(self):
         m, _ = self.legacy()
         other = self.make("other", [item("z", caption="Z")])

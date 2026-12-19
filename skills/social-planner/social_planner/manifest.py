@@ -113,7 +113,7 @@ def _load_item(raw, base, tz, problems):
 
 
 def load_manifest(path: Path) -> Manifest:
-    path = Path(path)
+    path = Path(path).resolve()
     problems = []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
