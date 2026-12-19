@@ -85,6 +85,11 @@ def build_parser():
     return parser
 
 
+def _restricted_before(entries, unblock):
+    before = replay(entries[:next(i for i, e in enumerate(entries) if e is unblock)])
+    return any(b["kind"] == "restriction" for b in before.blocks)
+
+
 def _merge(state, login):
     own = state.pending
     state.session = login.session
@@ -124,6 +129,8 @@ class Context:
         copies = []
         for entry in todo:
             if entry["cmd"] == "next" and not (entry is last_next and pending and pending["item"] == entry["item"]):
+                continue
+            if entry["cmd"] == "unblock" and not entry.get("kind") and not _restricted_before(self.entries, entry):
                 continue
             copy = dict(entry)
             copy["migrated_from"] = str(self.log)

@@ -220,6 +220,24 @@ class StoreTests(unittest.TestCase):
         self.run_cli(m, "doctor", "--migrate", "--apply")
         self.assertIn("restriction", self.run_cli(m, "status")[1])
 
+    def test_an_old_unblock_of_a_caption_mismatch_does_not_lift_a_restriction(self):
+        other = self.make("other", [item("z", caption="Z")])
+        self.clock.current = self.clock.current.replace(hour=7)
+        self.run_cli(other, "session", "start", "--apply", "--new-log")
+        op = op_of(self.run_cli(other, "next", "--apply")[1])
+        self.run_cli(other, "record", "z", "--result", "error", "--error-code", "368", "--op", op, "--apply")
+        m = self.make("m", [item("a", caption="A", scheduled="2026-12-20T19:00")])
+        (m.parent / "planner-log.jsonl").write_text("".join(json.dumps(e) + "\n" for e in [
+            {"ts": "2026-12-14T08:00:00+01:00", "cmd": "session-start", "id": "s1"},
+            {"ts": "2026-12-14T08:01:00+01:00", "cmd": "next", "item": "a", "platform": "instagram"},
+            {"ts": "2026-12-14T08:03:00+01:00", "cmd": "record", "item": "a", "platform": "instagram",
+             "result": "uploaded", "matched": False, "block": {"kind": "caption-mismatch", "item": "a"}},
+            {"ts": "2026-12-14T08:30:00+01:00", "cmd": "unblock", "reason": "owner accepts the caption"},
+        ]), encoding="utf-8")
+        self.clock.current = self.clock.current.replace(hour=9)
+        self.run_cli(m, "doctor", "--migrate", "--apply")
+        self.assertIn("restriction on z", self.run_cli(m, "status")[1])
+
     def test_a_newer_schema_refuses_writes(self):
         m = self.make("m", [item("a")])
         self.run_cli(m, "session", "start", "--apply", "--new-log")
