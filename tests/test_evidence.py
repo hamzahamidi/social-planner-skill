@@ -152,5 +152,15 @@ class ReconcileTests(EvidenceTests):
         self.assertIn("NEXT ig0", self.run_cli("next", "--apply")[1])
 
 
+    def test_status_lists_items_needing_attention_with_the_command(self):
+        op = op_of(self.run_cli("next", "--apply")[1])
+        self.run_cli("record", "ig0", "--result", "error", "--message", "tab closed", "--op", op, "--apply")
+        code, out, _ = self.run_cli("status")
+        self.assertEqual(code, 1)
+        self.assertIn("ig0: unknown; read the platform and run reconcile", out)
+        self.assertIn("States: planned 2, unknown 1", out)
+        self.assertIn("Next Meta upload allowed at", out)
+
+
 if __name__ == "__main__":
     unittest.main()

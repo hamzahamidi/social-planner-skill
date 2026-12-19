@@ -13,7 +13,7 @@ from .manifest import ManifestError, load_manifest
 from .match import match
 from .media import MediaError, Probe, ffprobe
 from .observed import ObservedError, load_reading, reading_problems
-from .lifecycle import fingerprint, item_state
+from .lifecycle import ATTENTION, NEXT_STEP, fingerprint, item_state
 from .state import replay
 from .stories import story_weeks
 from .timeutil import iso, local_date
@@ -352,7 +352,14 @@ def _status(ctx):
         "verified": sorted(s.verified),
         "planned": len(ctx.manifest.items),
         "states": {it.id: item_state(s, it.id, fingerprint(it)) for it in ctx.manifest.items},
+        "next_meta_upload": _next_meta_time(s, ctx.manifest.rules, now),
     }
+    counts = {}
+    for st in data["states"].values():
+        counts[st] = counts.get(st, 0) + 1
+    attention = [(i, st) for i, st in data["states"].items() if st in ATTENTION]
+    data["counts"] = counts
+    data["attention"] = [{"item": i, "state": st, "next_step": NEXT_STEP[st]} for i, st in attention]
     text = "\n".join([
         f"Session: {data['session'] or 'none'} ({data['session_meta_uploads']} Meta uploads in it)",
         f"Meta uploads in the last 24 h: {data['meta_uploads_24h']} of {ctx.manifest.rules.meta_uploads_per_24h}",
@@ -363,9 +370,23 @@ def _status(ctx):
         *([f"Meta login reserved by {other['item']} from {other.get('manifest')}"] if other else []),
         "Blocks: " + (", ".join(f"{b['kind']} on {b.get('item')}" for b in s.blocks) or "none"),
         f"Verified: {len(s.verified)} of {data['planned']} planned posts",
+        "States: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())),
+        *([f"Next Meta upload allowed at {data['next_meta_upload']}"] if data["next_meta_upload"] else []),
+        *(["Needs attention:"] + [f"  {i}: {st}; {NEXT_STEP[st]}" for i, st in attention] if attention else []),
     ])
     ctx.emit(text, data)
-    return 1 if s.blocks else 0
+    return 1 if s.blocks or attention else 0
+
+
+def _next_meta_time(state, rules, now):
+    if not state.meta_uploads:
+        return None
+    times = sorted(u["ts"] for u in state.meta_uploads)
+    allowed = times[-1] + timedelta(seconds=rules.meta_gap_seconds)
+    recent = [t for t in times if t > now - timedelta(hours=24)]
+    if len(recent) >= rules.meta_uploads_per_24h:
+        allowed = max(allowed, recent[len(recent) - rules.meta_uploads_per_24h] + timedelta(hours=24))
+    return iso(allowed) if allowed > now else None
 
 
 def _doctor(ctx):
