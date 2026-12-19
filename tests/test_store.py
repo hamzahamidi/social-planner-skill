@@ -11,7 +11,7 @@ from unittest import mock
 
 from social_planner import store
 from social_planner.cli import main
-from social_planner.log import read_log
+from social_planner.log import SCHEMA, read_log
 from social_planner.media import Probe
 from tests.helpers import FakeClock, isolate_home, item, op_of, write_manifest
 
@@ -256,7 +256,7 @@ class StoreTests(unittest.TestCase):
         self.run_cli(m, "session", "start", "--apply", "--new-log")
         log = m.parent / "planner-log.jsonl"
         with log.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"ts": "2026-12-14T10:00:01+01:00", "cmd": "audit", "schema": store.SCHEMA + 1}) + "\n")
+            fh.write(json.dumps({"ts": "2026-12-14T10:00:01+01:00", "cmd": "audit", "schema": SCHEMA + 1}) + "\n")
         code, _, err = self.run_cli(m, "next", "--apply")
         self.assertEqual(code, 2)
         self.assertIn("newer planner", err)

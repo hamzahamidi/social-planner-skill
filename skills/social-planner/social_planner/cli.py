@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from . import __version__, gate, render, store, variety
 from .audit import _failed_item, evidence, run_audit
 from .drafts import run_drafts
-from .log import LogError, TornTail, append, log_path, read_log, stamp
+from .log import SCHEMA, LogError, TornTail, append, log_path, read_log, stamp
 from .manifest import ManifestError, load_manifest
 from .match import match
 from .media import MediaError, Probe, ffprobe
@@ -407,7 +407,7 @@ def _doctor(ctx):
                         "ledger; run doctor --migrate --apply")
     if ctx.torn:
         problems.append(f"Incomplete last line in {ctx.torn.path}; run doctor --repair --apply after the owner agrees")
-    if ctx.newer > store.SCHEMA:
+    if ctx.newer > SCHEMA:
         problems.append(f"Schema: entries from a newer planner (schema {ctx.newer}); upgrade before writing")
     if not ctx.manifest.login_declared and any(it.is_meta for it in ctx.manifest.items):
         problems.append(f"Login: no accounts.<name>.login declared, so this manifest shares {ctx.manifest.meta_login}")
@@ -592,7 +592,7 @@ def _run(args, clock, probe) -> int:
             if writing:
                 raise ctx.torn
             print(f"WARNING: {ctx.torn}", file=sys.stderr)
-        if ctx.newer > store.SCHEMA:
+        if ctx.newer > SCHEMA:
             message = (f"the log or ledger was written by a newer planner (schema {ctx.newer}); "
                        "upgrade this copy before writing")
             if writing:

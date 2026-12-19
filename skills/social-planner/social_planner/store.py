@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from .log import SCHEMA, LogError
+from .log import LogError
 from .manifest import LOGIN_PATTERN
 from .model import META_PLATFORMS
 
