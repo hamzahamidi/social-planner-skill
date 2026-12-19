@@ -49,13 +49,18 @@ class ValidateTests(unittest.TestCase):
 
     def test_media_checks_cite_the_registry(self):
         reel = [item("a", render="a.mp4")]
-        self.assertIn("a: render has no audio stream (meta.video.audio_present, policy, any path)",
+        self.assertIn("a: render has no audio stream (all.video.audio_present, policy, any path)",
                       self.probed(reel, has_audio=False))
-        self.assertIn("a: the first second of the render is black (meta.video.first_second_not_black, policy, any path)",
+        self.assertIn("a: the first second of the render is black (all.video.first_second_not_black, policy, any path)",
                       self.probed(reel, black_start=True))
         self.assertTrue(any("video codec vp9 is not h264 or hevc (instagram.reel.video" in m
                             for m in self.probed(reel, video_codec="vp9")))
         self.assertTrue(any("120.00 fps is outside 23 to 60" in m for m in self.probed(reel, fps=120.0)))
+
+    def test_a_youtube_short_without_audio_is_reported(self):
+        short = [item("a", platform="youtube", kind="short", title="T", render="a.mp4")]
+        self.assertIn("a: render has no audio stream (all.video.audio_present, policy, any path)",
+                      self.probed(short, has_audio=False))
 
     def test_a_four_minute_short_cites_the_youtube_entry(self):
         short = [item("a", platform="youtube", kind="short", title="T", render="a.mp4")]
@@ -64,7 +69,7 @@ class ValidateTests(unittest.TestCase):
 
     def test_a_measurement_ffmpeg_could_not_take_is_not_a_pass(self):
         found = self.probed([item("a", render="a.mp4")], has_audio=None, black_start=None, fps=None)
-        self.assertTrue(any(m.startswith("a: not checked, FFmpeg could not measure it: meta.video.audio_present")
+        self.assertTrue(any(m.startswith("a: not checked, FFmpeg could not measure it: all.video.audio_present")
                             for m in found))
 
     def test_clean_manifest_has_no_findings(self):

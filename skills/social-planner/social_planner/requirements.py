@@ -71,7 +71,10 @@ def _entry(raw, where, providers):
 
 def load(folder: Path = FOLDER) -> list:
     entries, seen = [], set()
-    for path in sorted(Path(folder).glob("*.json")):
+    files = sorted(Path(folder).glob("*.json"))
+    if not files:
+        raise RegistryError(f"no requirements registry in {folder}; reinstall the skill with its data folder")
+    for path in files:
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
@@ -96,7 +99,7 @@ def by_check(check: str) -> list:
 
 def find(check: str, platform: str, kind: Optional[str] = None) -> Optional[Requirement]:
     for entry in by_check(check):
-        if entry.platform in (platform, "meta" if platform in ("facebook", "instagram") else None) and (
+        if entry.platform in (platform, "all", "meta" if platform in ("facebook", "instagram") else None) and (
                 entry.kind is None or entry.kind == kind):
             return entry
     return None
