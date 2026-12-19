@@ -1,0 +1,40 @@
+{
+  "provider": "metricool",
+  "call": "list",
+  "via": "api",
+  "read_at": "2026-12-14T10:30:00+01:00",
+  "http_status": 200,
+  "response": {
+    "data": [
+      {
+        "id": 4711,
+        "uuid": "c7c2e1d0-0000-4000-8000-000000000001",
+        "publicationDate": {
+          "dateTime": "2026-12-15T19:00:00",
+          "timezone": "Europe/Paris"
+        },
+        "creationDate": {
+          "dateTime": "2026-12-14T09:00:00",
+          "timezone": "Europe/Paris"
+        },
+        "text": "Caption 0",
+        "providers": [
+          {
+            "network": "instagram",
+            "id": null,
+            "status": "AWAITING_CONFIRMATION",
+            "publicUrl": null,
+            "detailedStatus": null
+          }
+        ],
+        "media": [
+          "https://media.example.test/r0.mp4"
+        ],
+        "autoPublish": true,
+        "draft": false
+      }
+    ]
+  },
+  "source": "https://app.metricool.com/api/swagger.json",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account. The ScheduledPost and ProviderStatus schemas are documented; the {\"data\": [...]} wrapper of GET /v2/scheduler/posts is not (its 200 response has no schema) and follows the spec's JsonOkListResponse pattern."
+}

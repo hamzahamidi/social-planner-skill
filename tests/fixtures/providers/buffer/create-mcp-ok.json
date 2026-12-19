@@ -1,0 +1,20 @@
+{
+  "provider": "buffer",
+  "call": "create",
+  "via": "mcp",
+  "read_at": "2026-12-14T10:05:00+01:00",
+  "response": {
+    "post": {
+      "id": "65a1b2c3d4e5f6a7b8c9d0e1",
+      "status": "scheduled",
+      "text": "Caption 0",
+      "dueAt": "2026-12-15T18:00:00.000Z",
+      "channelService": "instagram",
+      "schedulingType": "automatic",
+      "sentAt": null,
+      "error": null
+    }
+  },
+  "source": "https://developers.buffer.com/guides/integrations/mcp.html",
+  "note": "Fictitious data, read on 2026-12-19. Not from a real account. The MCP guide says create_post returns the post it saved but names no fields; this fixture assumes the Post type's field names from https://developers.buffer.com/reference.html. Live check 9 in docs/providers-live-checks.md confirms or replaces it."
+}

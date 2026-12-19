@@ -1,0 +1,16 @@
+{
+  "provider": "postiz",
+  "call": "create",
+  "via": "api",
+  "read_at": "2026-12-14T10:05:00+01:00",
+  "http_status": 429,
+  "headers": {
+    "retry-after": "3600"
+  },
+  "response": {
+    "statusCode": 429,
+    "message": "ThrottlerException: Too Many Requests"
+  },
+  "source": "https://docs.postiz.com/public-api.md",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account."
+}

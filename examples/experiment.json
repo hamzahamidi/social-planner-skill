@@ -1,0 +1,11 @@
+{
+  "id": "exp-hook-question",
+  "hypothesis": "Reels that open with a question get more 7 d views than ones that open with a number",
+  "metric": "views",
+  "window": "7d",
+  "platform": "instagram",
+  "kind": "reel",
+  "arms": {"question": ["e3s1-fr-ig", "e3s3-fr-ig"], "number": ["e3s2-fr-ig", "e3s4-fr-ig"]},
+  "min_per_arm": 5,
+  "decision_rule": "adopt if every question post beats the number median"
+}

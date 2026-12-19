@@ -1,0 +1,25 @@
+{
+  "provider": "buffer",
+  "call": "create",
+  "via": "api",
+  "read_at": "2026-12-14T10:05:00+01:00",
+  "http_status": 429,
+  "headers": {
+    "retry-after": "753",
+    "ratelimit": "\"15m\"; r=0; t=753",
+    "ratelimit-policy": "\"15m\"; q=150; w=900"
+  },
+  "response": {
+    "errors": [
+      {
+        "message": "Too many requests from this client. Please try again later.",
+        "extensions": {
+          "code": "RATE_LIMIT_EXCEEDED",
+          "window": "15m"
+        }
+      }
+    ]
+  },
+  "source": "https://developers.buffer.com/guides/api-limits.html",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account."
+}

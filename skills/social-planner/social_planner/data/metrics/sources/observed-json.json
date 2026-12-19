@@ -1,0 +1,5 @@
+{
+  "name": "observed-json",
+  "format": "json",
+  "note": "A metrics file the agent writes after reading a dashboard: {\"platform\", \"account\", \"observed_at\", \"source\", \"zero_means_unknown\", \"rows\": [{\"platform_id\", \"caption\", \"title\", \"kind\", \"published_at\", \"metrics\": {\"views\": 4210}}]}. Set zero_means_unknown for a provider such as Buffer that reports 0 for a metric it does not have."
+}

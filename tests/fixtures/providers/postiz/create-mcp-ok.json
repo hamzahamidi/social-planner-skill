@@ -1,0 +1,18 @@
+{
+  "provider": "postiz",
+  "call": "create",
+  "via": "mcp",
+  "read_at": "2026-12-14T10:05:00+01:00",
+  "response": [
+    {
+      "postId": "post-123",
+      "integration": "integration-456",
+      "previewUrl": "https://postiz.example.test/p/post-123?share=true",
+      "platform": "instagram",
+      "publishDate": "2026-12-15T18:00:00",
+      "type": "schedule"
+    }
+  ],
+  "source": "https://github.com/gitroomhq/postiz-app/blob/main/libraries/nestjs-libraries/src/chat/tools/integration.schedule.post.ts",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account."
+}

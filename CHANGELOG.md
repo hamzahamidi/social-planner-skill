@@ -1,0 +1,59 @@
+# Changelog
+
+Every release follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) against the contract in [docs/compatibility.md](docs/compatibility.md). Each release's assets and checksums are on its [GitHub release](https://github.com/hamzahamidi/social-planner-skill/releases).
+
+## 0.5.0 (2026-12-19)
+
+Adds analytics, providers, calendar tools and release tooling. This repository's history starts at 0.5.0; the entries below it describe earlier versions, which have no release here.
+
+- `metrics import`, `metrics report`, `metrics check` and `metrics suggest` store results in `metrics.jsonl` beside the manifest and compare posts only at equal ages (24 h, 7 d, 30 d) and on one metric definition at a time. `experiment` records a hypothesis before results, and `links` adds campaign parameters to web and store links.
+- `providers`, `next --provider`, `record --evidence`, `evidence` and `record-external` let an agent post through the browser, by hand, Postiz or Buffer under the same gate, and record hand uploads. A hand upload without `--uploaded-at` is recorded but not counted toward the 24 h Meta cap.
+- `brand.json` warnings, `place` for proposing times, `inventory scan`, `export csv`, `export ics`, and self-contained HTML `calendar` and `report` pages.
+- `CHANGELOG.md`, the compatibility contract, a release check that compares the tag with every version in the repository, issue templates for bugs and provider requests, a root `plugin.json` for Agent Plugins hosts, and an example of two manifests on one login.
+
+## 0.4.0 (2026-12-19)
+
+Shares Meta pacing per login, tracks one state per post, raises the Meta cap only after a clean record, checks renders against a sourced requirements registry, and adds plan, diff and approve.
+
+- Facebook and Instagram pacing lives in one ledger per login under `$SOCIAL_PLANNER_HOME`, shared by every manifest on that login, with a lock so two agents cannot write at once.
+- Each item has one lifecycle state, and an item already uploaded is never handed out again. `reconcile` and `retry` handle unknown outcomes.
+- The Meta cap starts at 10 per 24 hours and rises by 2 after 7 clean days with uploads, up to 14. Each platform is capped at 7 per 24 hours, and no Meta upload runs between 00:00 and 07:00. `weekly` reports which Weekly plan targets fit.
+- `validate` checks renders and text against a requirements registry, and `requirements` prints it. Opt-in `link_quota` counts posts with a link per login and month.
+- `plan`, `diff` and `approve` record the owner's approval of an exact plan. `pause`, `resume` and `commands` are new.
+
+### Migration
+
+Upgrade every installed copy before the next Meta upload: an older copy does not read the ledger. Then, between sessions, run once per manifest:
+
+```bash
+python3 skills/social-planner/planner.py --manifest manifest.json doctor --migrate --apply
+```
+
+Until a log is migrated, read commands warn and writing commands refuse. A manifest with `meta_uploads_per_24h` above 14 stops loading until it sets `meta_uploads_ceiling_24h` and `meta_ceiling_reason`.
+
+## 0.3.0 (2026-12-16)
+
+Flags calendars that repeat one topic.
+
+- Items take an optional `topic`. Opt-in rules `max_consecutive_per_topic`, `max_posts_per_day` and `max_topic_share` fail `validate` and `audit` when broken.
+- `audit` counts live posts outside the manifest by their `topic` label. `next` warns when the item it issues breaks a rule. `mix` prints posts per topic per week.
+
+### Migration
+
+None. Manifests without topics or these rules work as before.
+
+## 0.2.0 (2026-12-14)
+
+- `next --item ID` issues the named item instead of the earliest pending one, under the same rules and blocks.
+
+### Migration
+
+None.
+
+## 0.1.1 (2026-12-14)
+
+- Adds the plugin icon. The skill and the CLI behave as in 0.1.0.
+
+## 0.1.0 (2026-12-13)
+
+First release: `validate`, `audit`, `drafts`, `stories`, and the `session`, `next` and `record` upload gate with Meta pacing, restriction blocks and caption readback.

@@ -1,0 +1,37 @@
+{
+  "id": "metricool",
+  "name": "Metricool",
+  "role": "read-only",
+  "about": "Read-only: status and metrics evidence. Metricool's MCP documents no delete and its API needs a paid plan, so the planner never issues an operation to it.",
+  "verification": "provider-status",
+  "platforms": {"facebook": ["facebook"], "instagram": ["instagram"], "youtube": ["youtube"], "x": ["twitter"]},
+  "capabilities": ["read-list", "read-metrics"],
+  "operations": {
+    "read-list": {"api": "GET /v2/scheduler/posts?start=&end=&timezone=", "mcp_tool": "get_scheduled_posts", "evidence": "list"},
+    "read-metrics": {"api": "GET /v2/analytics/posts/instagram?from=&to=&timezone=", "mcp_tool": "get_instagram_posts", "evidence": "metrics"}
+  },
+  "id_field": "id",
+  "id_pattern": "^[0-9]{1,20}$",
+  "naive_times": "zone",
+  "statuses": {
+    "PENDING": "scheduled_seen",
+    "PUBLISHING": "scheduled_seen",
+    "PUBLISHED:public_url": "published_seen",
+    "PUBLISHED:no_public_url": "submitted",
+    "AWAITING_CONFIRMATION": "submitted",
+    "ERROR": "failed",
+    "DRAFT": "unsettled"
+  },
+  "metrics_zero": "keep",
+  "errors": [],
+  "rate_limits": [
+    {"requirement": "metricool.free.posts_month", "scope": "plan", "source": "https://metricool.com/pricing/", "read": "2026-12-19"}
+  ],
+  "docs": [
+    "https://app.metricool.com/api/swagger.json",
+    "https://help.metricool.com/why-does-my-post-appear-as-sent-in-metricool-and-not-auto-published-467xf.md",
+    "https://help.metricool.com/common-questions-and-errors-when-using-the-api-8x9nq.md",
+    "https://pypi.org/project/mcp-metricool/"
+  ],
+  "read": "2026-12-19"
+}

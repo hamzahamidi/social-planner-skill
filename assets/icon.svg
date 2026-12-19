@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1024"
+     height="1024"
+     viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="background"
+                    x1="0" y1="0"
+                    x2="0.35" y2="1">
+      <stop offset="0" stop-color="#FFD166"/>
+      <stop offset="1" stop-color="#F5AB38"/>
+    </linearGradient>
+
+    <linearGradient id="frame"
+                    x1="0" y1="0"
+                    x2="0" y2="1">
+      <stop offset="0" stop-color="#402A48"/>
+      <stop offset="1" stop-color="#302039"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024"
+        rx="224" fill="url(#background)"/>
+  <rect x="128" y="406"
+        width="64" height="212"
+        rx="32" fill="#634362"/>
+
+  <rect x="832" y="406"
+        width="64" height="212"
+        rx="32" fill="#634362"/>
+  <rect x="228" y="316"
+        width="76" height="392"
+        rx="38" fill="#302039"/>
+
+  <rect x="720" y="316"
+        width="76" height="392"
+        rx="38" fill="#302039"/>
+  <rect x="340" y="226"
+        width="344" height="572"
+        rx="108" fill="url(#frame)"/>
+  <path d="
+    M 454 414
+    C 454 395 474 384 490 394
+    L 628 491
+    C 643 501 643 523 628 533
+    L 490 630
+    C 474 640 454 629 454 610
+    Z"
+    fill="#FFF3D6"/>
+  <rect x="442" y="714"
+        width="140" height="20"
+        rx="10" fill="#FFD166"/>
+</svg>

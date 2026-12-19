@@ -1,0 +1,31 @@
+{
+  "provider": "postiz",
+  "call": "list",
+  "via": "api",
+  "read_at": "2026-12-14T10:30:00+01:00",
+  "http_status": 200,
+  "response": {
+    "posts": [
+      {
+        "id": "post-123",
+        "content": "Caption 0",
+        "settings": {
+          "post_type": "post"
+        },
+        "publishDate": "2026-12-15T18:00:00.000Z",
+        "releaseURL": null,
+        "state": "SCHEDULED",
+        "error": null,
+        "note": null,
+        "integration": {
+          "id": "integration-456",
+          "providerIdentifier": "instagram",
+          "name": "Example channel",
+          "picture": "https://postiz.example.test/a.png"
+        }
+      }
+    ]
+  },
+  "source": "https://docs.postiz.com/public-api/posts/list.md",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account."
+}

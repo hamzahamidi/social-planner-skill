@@ -1,0 +1,20 @@
+{
+  "id": "manual",
+  "name": "Manual",
+  "role": "manual",
+  "about": "The owner uploads by hand. The agent records it with record-external and the time of the upload when the owner knows it.",
+  "verification": "platform-readback",
+  "platforms": {"facebook": ["facebook"], "instagram": ["instagram"], "youtube": ["youtube"], "x": ["x"]},
+  "capabilities": ["schedule", "delete", "read-list"],
+  "operations": {
+    "schedule": {"how": "Ask the owner to upload the item by hand, then read the caption back from the saved post", "evidence": "readback"},
+    "delete": {"how": "The owner deletes the post by hand", "evidence": "readback"},
+    "read-list": {"how": "The owner reads the platform and the agent writes an observed JSON file", "evidence": "observed"}
+  },
+  "id_field": "platform_id",
+  "statuses": {},
+  "errors": [],
+  "rate_limits": [],
+  "docs": ["docs/providers-live-checks.md"],
+  "read": "2026-12-19"
+}

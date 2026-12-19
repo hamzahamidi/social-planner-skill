@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "timezone": "Europe/Paris",
+  "rules": {
+    "min_posts_per_day": {
+      "instagram": 1
+    },
+    "stories_per_week": {
+      "min": 1,
+      "max": 2,
+      "platforms": [
+        "instagram"
+      ]
+    }
+  },
+  "items": [
+    {
+      "id": "tide-1-en-ig",
+      "group": "tide-1-en",
+      "platform": "instagram",
+      "kind": "reel",
+      "render": "renders/tide-1-en-ig.mp4",
+      "caption": "High tide comes about every 12 hours and 25 minutes. Here is why.\n\nFull tide guide: https://example.com/tides",
+      "language": "en",
+      "scheduled": "2026-12-15T19:00",
+      "link": "https://example.com/tides"
+    },
+    {
+      "id": "tide-1-fr-ig",
+      "group": "tide-1-fr",
+      "platform": "instagram",
+      "kind": "reel",
+      "render": "renders/tide-1-fr-ig.mp4",
+      "caption": "La marée haute revient toutes les 12 h 25 environ. Voici pourquoi.\n\nGuide complet : https://example.com/marees",
+      "language": "fr",
+      "scheduled": "2026-12-15T19:00",
+      "link": "https://example.com/marees"
+    },
+    {
+      "id": "tide-2-en-ig",
+      "group": "tide-2-en",
+      "platform": "instagram",
+      "kind": "reel",
+      "render": "renders/tide-2-en-ig.mp4",
+      "caption": "Spring tides have nothing to do with spring. The Moon and Sun line up twice a month.\n\nFull tide guide: https://example.com/tides",
+      "language": "en",
+      "scheduled": "2026-12-16T19:00"
+    },
+    {
+      "id": "tide-3-fr-ig",
+      "group": "tide-3-fr",
+      "platform": "instagram",
+      "kind": "reel",
+      "render": "renders/tide-3-fr-ig.mp4",
+      "caption": "Pourquoi la marée monte plus vite au milieu : la règle des douzièmes.\n\nGuide complet : https://example.com/marees",
+      "language": "fr",
+      "scheduled": "2026-12-17T19:00"
+    },
+    {
+      "id": "tide-4-en-ig",
+      "group": "tide-4-en",
+      "platform": "instagram",
+      "kind": "reel",
+      "render": "renders/tide-4-en-ig.mp4",
+      "caption": "The biggest tidal range on Earth is about 16 metres, in the Bay of Fundy.\n\nFull tide guide: https://example.com/tides",
+      "language": "en",
+      "scheduled": "2026-12-18T19:00"
+    },
+    {
+      "id": "tide-5-fr-ig",
+      "group": "tide-5-fr",
+      "platform": "instagram",
+      "kind": "reel",
+      "render": "renders/tide-5-fr-ig.mp4",
+      "caption": "Marée basse ne veut pas dire mer calme : attention aux courants.\n\nGuide complet : https://example.com/marees",
+      "language": "fr",
+      "scheduled": "2026-12-19T19:00"
+    },
+    {
+      "id": "tide-6-en-ig",
+      "group": "tide-6-en",
+      "platform": "instagram",
+      "kind": "reel",
+      "render": "renders/tide-6-en-ig.mp4",
+      "caption": "How to read a tide table in 30 seconds.\n\nFull tide guide: https://example.com/tides",
+      "language": "en",
+      "scheduled": "2026-12-20T19:00"
+    },
+    {
+      "id": "story-w51-ig",
+      "platform": "instagram",
+      "kind": "story",
+      "render": "renders/story-w51-ig.mp4",
+      "caption": "",
+      "language": "en",
+      "scheduled": "2026-12-16T12:00",
+      "link": "https://example.com/tides"
+    },
+    {
+      "id": "tide-7-en-yt",
+      "group": "tide-7-en",
+      "platform": "youtube",
+      "kind": "short",
+      "render": "renders/tide-7-en-yt.mp4",
+      "caption": "Why some coasts get one tide a day instead of two.\n\nFull tide guide: https://example.com/tides",
+      "language": "en",
+      "scheduled": "2026-12-22T19:00",
+      "title": "One tide a day? #shorts"
+    }
+  ]
+}

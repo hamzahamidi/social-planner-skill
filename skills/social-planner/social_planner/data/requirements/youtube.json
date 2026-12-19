@@ -1,0 +1,91 @@
+{
+ "entries": [
+  {
+   "id": "youtube.short.duration_max",
+   "platform": "youtube",
+   "kind": "short",
+   "path": "web",
+   "rule": "duration_s <= 180, square or vertical",
+   "value": 180,
+   "unit": "s",
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/15424877",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": true,
+   "check": "duration_limit"
+  },
+  {
+   "id": "youtube.title.length_max",
+   "platform": "youtube",
+   "kind": null,
+   "path": "api",
+   "rule": "title <= 100 characters, no < or >",
+   "value": 100,
+   "unit": "characters",
+   "label": "official",
+   "source": "https://developers.google.com/youtube/v3/docs/videos",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false,
+   "check": "title_length_max"
+  },
+  {
+   "id": "youtube.description.length_max",
+   "platform": "youtube",
+   "kind": null,
+   "path": "api",
+   "rule": "description <= 5000 characters, no < or >",
+   "value": 5000,
+   "unit": "characters",
+   "label": "official",
+   "source": "https://developers.google.com/youtube/v3/docs/videos",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false,
+   "check": "description_length_max"
+  },
+  {
+   "id": "youtube.tags.total_max",
+   "platform": "youtube",
+   "kind": null,
+   "path": "api",
+   "rule": "tags <= 500 characters in total",
+   "value": 500,
+   "unit": "characters",
+   "label": "official",
+   "source": "https://developers.google.com/youtube/v3/docs/videos",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  },
+  {
+   "id": "youtube.api.uploads_day",
+   "platform": "youtube",
+   "kind": null,
+   "path": "api",
+   "rule": "100 videos.insert calls a day, 1 unit each",
+   "value": 100,
+   "unit": "calls",
+   "label": "official",
+   "source": "https://developers.google.com/youtube/v3/determine_quota_cost",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  },
+  {
+   "id": "youtube.api.units_day",
+   "platform": "youtube",
+   "kind": null,
+   "path": "api",
+   "rule": "10,000 units for other endpoints; videos.update 50",
+   "value": 10000,
+   "unit": "units",
+   "label": "official",
+   "source": "https://developers.google.com/youtube/v3/determine_quota_cost",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  }
+ ]
+}

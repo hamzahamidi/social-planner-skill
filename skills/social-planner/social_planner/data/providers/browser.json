@@ -1,0 +1,20 @@
+{
+  "id": "browser",
+  "name": "Native browser",
+  "role": "default",
+  "about": "The owner's signed-in browser, driven by the agent. This is today's behaviour: the agent uploads in the platform's web UI and reads the caption back from the saved post.",
+  "verification": "platform-readback",
+  "platforms": {"facebook": ["facebook"], "instagram": ["instagram"], "youtube": ["youtube"], "x": ["x"]},
+  "capabilities": ["schedule", "delete", "read-list"],
+  "operations": {
+    "schedule": {"how": "Upload in the platform's web UI, then read the caption back from the saved post", "evidence": "readback"},
+    "delete": {"how": "Delete in the platform's web UI after the owner's yes", "evidence": "readback"},
+    "read-list": {"how": "Read the platform's planner or content list into an observed JSON file for audit or reconcile", "evidence": "observed"}
+  },
+  "id_field": "platform_id",
+  "statuses": {},
+  "errors": [],
+  "rate_limits": [],
+  "docs": ["docs/platform-notes.md"],
+  "read": "2026-12-19"
+}

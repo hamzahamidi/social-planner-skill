@@ -1,0 +1,11 @@
+{
+  "read_at": "2026-12-19T15:11:00+01:00",
+  "ends_at": "2026-12-20T08:11:00+01:00",
+  "tasks": [
+    {"platform": "facebook", "kind": "story", "target": 13, "done": 6},
+    {"platform": "instagram", "kind": "story", "target": 11, "done": 4},
+    {"platform": "facebook", "kind": "post", "target": 10, "done": 8},
+    {"platform": "instagram", "kind": "post", "target": 9, "done": 7},
+    {"platform": "facebook", "kind": "ad", "target": 1, "done": 0}
+  ]
+}

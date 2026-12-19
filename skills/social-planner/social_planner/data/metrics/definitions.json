@@ -1,0 +1,110 @@
+{
+  "read": "2026-12-19",
+  "metrics": {
+    "views": {
+      "unit": "count",
+      "platforms": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "x"
+      ]
+    },
+    "reach": {
+      "unit": "count",
+      "platforms": [
+        "instagram",
+        "facebook"
+      ]
+    },
+    "avg_view_duration_s": {
+      "unit": "seconds",
+      "platforms": [
+        "youtube",
+        "instagram"
+      ]
+    },
+    "retention_pct_at_3s": {
+      "unit": "percent",
+      "platforms": [
+        "youtube"
+      ]
+    },
+    "likes": {
+      "unit": "count",
+      "platforms": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "x"
+      ]
+    },
+    "comments": {
+      "unit": "count",
+      "platforms": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "x"
+      ]
+    },
+    "shares": {
+      "unit": "count",
+      "platforms": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "x"
+      ]
+    },
+    "saves": {
+      "unit": "count",
+      "platforms": [
+        "instagram"
+      ]
+    },
+    "follows_from_post": {
+      "unit": "count",
+      "platforms": [
+        "youtube",
+        "instagram",
+        "facebook"
+      ]
+    },
+    "link_clicks": {
+      "unit": "count",
+      "platforms": [
+        "facebook",
+        "instagram",
+        "x"
+      ]
+    },
+    "store_visits": {
+      "unit": "count",
+      "platforms": [
+        "store"
+      ]
+    },
+    "installs": {
+      "unit": "count",
+      "platforms": [
+        "store"
+      ]
+    }
+  },
+  "definitions": {
+    "instagram.views": {
+      "id": "instagram.views.2025"
+    },
+    "facebook.views": {
+      "id": "facebook.views.2025"
+    },
+    "youtube.views": {
+      "id": "youtube.views.v1"
+    },
+    "x.views": {
+      "id": "x.views.v1"
+    }
+  },
+  "note": "A definition id changes when a platform changes what a metric counts. Two ids are never compared. Unlisted pairs use <platform>.<metric>.v1."
+}

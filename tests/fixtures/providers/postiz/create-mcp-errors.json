@@ -1,0 +1,11 @@
+{
+  "provider": "postiz",
+  "call": "create",
+  "via": "mcp",
+  "read_at": "2026-12-14T10:05:00+01:00",
+  "response": {
+    "errors": "Invalid settings for instagram: post_type is required"
+  },
+  "source": "https://github.com/gitroomhq/postiz-app/blob/main/libraries/nestjs-libraries/src/chat/tools/integration.schedule.post.ts",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account."
+}

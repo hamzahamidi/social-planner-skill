@@ -1,0 +1,23 @@
+{
+  "name": "social-planner",
+  "version": "0.5.0",
+  "description": "Plan, audit and pace social posts across a Facebook Page, Instagram, YouTube and X: manifest checks, gap and draft reports, Meta upload pacing and caption readback.",
+  "author": {
+    "name": "social-planner contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "social media",
+    "scheduling",
+    "meta business suite",
+    "instagram",
+    "facebook",
+    "youtube",
+    "x",
+    "reels",
+    "shorts"
+  ],
+  "homepage": "https://github.com/hamzahamidi/social-planner-skill",
+  "repository": "https://github.com/hamzahamidi/social-planner-skill",
+  "icon": "assets/icon.png"
+}

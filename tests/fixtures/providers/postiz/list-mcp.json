@@ -1,0 +1,26 @@
+{
+  "provider": "postiz",
+  "call": "list",
+  "via": "mcp",
+  "read_at": "2026-12-14T10:30:00+01:00",
+  "response": {
+    "posts": [
+      {
+        "id": "post-123",
+        "publishDate": "2026-12-15T18:00:00",
+        "state": "QUEUE",
+        "error": null,
+        "note": null,
+        "content": "Caption 0",
+        "settings": {},
+        "group": "g-1",
+        "integrationId": "integration-456",
+        "platform": "instagram",
+        "integrationName": "Example channel",
+        "integrationPicture": null
+      }
+    ]
+  },
+  "source": "https://github.com/gitroomhq/postiz-app/blob/main/libraries/nestjs-libraries/src/chat/tools/posts.list.tool.ts",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account."
+}

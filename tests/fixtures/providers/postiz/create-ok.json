@@ -1,0 +1,15 @@
+{
+  "provider": "postiz",
+  "call": "create",
+  "via": "api",
+  "read_at": "2026-12-14T10:05:00+01:00",
+  "http_status": 201,
+  "response": [
+    {
+      "postId": "post-123",
+      "integration": "integration-456"
+    }
+  ],
+  "source": "https://docs.postiz.com/public-api/posts/create.md",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account."
+}

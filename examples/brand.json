@@ -1,0 +1,16 @@
+{
+  "name": "Tide notes",
+  "languages": ["en", "fr"],
+  "voice": [
+    "One fact per post, with the number in the first line.",
+    "No hype: say what the tide does, not how amazing it is."
+  ],
+  "banned_words": ["guaranteed", "insane", "mind-blowing"],
+  "required_credits": [
+    {"when": "render uses music", "pattern": "Music:", "ids": ["*-music-*"]}
+  ],
+  "hashtags": {"max": 5},
+  "link_policy": {"facebook": "no-url-after-quota"},
+  "handles": {"instagram": "@tidenotes", "youtube": "@tidenotes"},
+  "inventory": ["renders/**/*.mp4", "captions/*.txt"]
+}

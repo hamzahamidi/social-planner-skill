@@ -1,0 +1,55 @@
+{
+  "id": "buffer",
+  "name": "Buffer",
+  "role": "optional",
+  "about": "Buffer's GraphQL API or its MCP server, called by the host. Buffer's MCP guide names no response fields, so an MCP response is read with the GraphQL Post field names and refused when they are missing.",
+  "verification": "provider-status",
+  "platforms": {"facebook": ["facebook"], "instagram": ["instagram"], "youtube": ["youtube"], "x": ["twitter"]},
+  "capabilities": ["schedule", "delete", "read-list", "read-metrics"],
+  "operations": {
+    "schedule": {"api": "mutation createPost(input: {schedulingType: automatic, mode: customScheduled, dueAt}) selecting __typename, ... on PostActionSuccess { post { id status text dueAt schedulingType } } and ... on MutationError { message }", "mcp_tool": "create_post", "evidence": "create"},
+    "delete": {"api": "mutation deletePost", "mcp_tool": "delete_post", "evidence": "none", "note": "Only when deletePost is in the post's allowedActions. The CLI does not parse delete responses: after the owner's yes, record draft-deleted with --owner-approved"},
+    "read-list": {"api": "query posts selecting edges { node { id status text dueAt sentAt channelService schedulingType error { message } } } pageInfo { hasNextPage }", "mcp_tool": "list_posts", "evidence": "list"},
+    "read-metrics": {"api": "query post selecting metrics { type name value unit } metricsUpdatedAt", "mcp_tool": "get_aggregated_post_metrics", "evidence": "metrics"}
+  },
+  "id_field": "id",
+  "id_pattern": "^\\S{1,200}$",
+  "naive_times": "reject",
+  "statuses": {
+    "scheduled": "scheduled_seen",
+    "sending": "scheduled_seen",
+    "sent:automatic": "published_seen",
+    "sent:notification": "submitted",
+    "error": "failed",
+    "draft": "unsettled",
+    "needs_approval": "unsettled"
+  },
+  "metrics_zero": "null",
+  "errors": [
+    {"http": "429", "class": "rate-limit", "outcome": "none", "source": "https://developers.buffer.com/guides/api-limits.html"},
+    {"http": "5xx", "class": "unknown", "outcome": "unknown", "source": "https://developers.buffer.com/guides/error-handling.html: an error without a typed result may have saved the post"},
+    {"code": "RATE_LIMIT_EXCEEDED", "class": "rate-limit", "outcome": "none", "source": "https://developers.buffer.com/guides/api-limits.html"},
+    {"code": "UNAUTHORIZED", "class": "auth", "outcome": "none", "source": "https://developers.buffer.com/guides/error-handling.html"},
+    {"code": "FORBIDDEN", "class": "auth", "outcome": "none", "source": "https://developers.buffer.com/guides/error-handling.html"},
+    {"code": "NOT_FOUND", "class": "composer-refused", "outcome": "none", "source": "https://developers.buffer.com/guides/error-handling.html"},
+    {"code": "UNEXPECTED", "class": "unknown", "outcome": "unknown", "source": "https://developers.buffer.com/guides/error-handling.html"},
+    {"typename": "InvalidInputError", "class": "composer-refused", "outcome": "none", "source": "https://developers.buffer.com/guides/error-handling.html"},
+    {"typename": "NotFoundError", "class": "composer-refused", "outcome": "none", "source": "https://developers.buffer.com/reference.html"},
+    {"typename": "LimitReachedError", "class": "rate-limit", "outcome": "none", "source": "https://developers.buffer.com/guides/api-limits.html"},
+    {"typename": "UnauthorizedError", "class": "auth", "outcome": "none", "source": "https://developers.buffer.com/reference.html"}
+  ],
+  "rate_limits": [
+    {"requirement": "buffer.api.free_15min", "scope": "request", "source": "https://developers.buffer.com/guides/api-limits.html", "read": "2026-12-19"},
+    {"requirement": "buffer.api.free_24h", "scope": "request", "source": "https://developers.buffer.com/guides/api-limits.html", "read": "2026-12-19"},
+    {"requirement": "buffer.free.queued_per_channel", "scope": "queue", "source": "https://buffer.com/pricing", "read": "2026-12-19"}
+  ],
+  "docs": [
+    "https://developers.buffer.com/guides/posts-and-scheduling.html",
+    "https://developers.buffer.com/guides/error-handling.html",
+    "https://developers.buffer.com/guides/api-limits.html",
+    "https://developers.buffer.com/guides/integrations/mcp.html",
+    "https://developers.buffer.com/guides/post-metrics.html",
+    "https://developers.buffer.com/reference.html"
+  ],
+  "read": "2026-12-19"
+}

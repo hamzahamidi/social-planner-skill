@@ -1,0 +1,19 @@
+{
+  "provider": "buffer",
+  "call": "metrics",
+  "via": "api",
+  "read_at": "2026-12-15T19:30:00+01:00",
+  "http_status": 200,
+  "response": {
+    "data": {
+      "post": {
+        "id": "65a1b2c3d4e5f6a7b8c9d0e1",
+        "text": "Caption 0",
+        "metricsUpdatedAt": null,
+        "metrics": null
+      }
+    }
+  },
+  "source": "https://developers.buffer.com/guides/post-metrics.html",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account."
+}

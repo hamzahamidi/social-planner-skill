@@ -1,0 +1,45 @@
+{
+  "id": "postiz",
+  "name": "Postiz",
+  "role": "optional",
+  "about": "Self-hosted or cloud Postiz, called by the host through its MCP server or its public API. The CLI parses the saved response.",
+  "verification": "provider-status",
+  "platforms": {"facebook": ["facebook"], "instagram": ["instagram", "instagram-standalone"], "youtube": ["youtube"], "x": ["x"]},
+  "capabilities": ["schedule", "delete", "read-list"],
+  "operations": {
+    "schedule": {"api": "POST /public/v1/posts with type schedule", "mcp_tool": "integrationSchedulePostTool", "evidence": "create"},
+    "delete": {"api": "DELETE /public/v1/posts/{id}", "mcp_tool": "deletePostTool", "evidence": "none", "note": "A published post stays live on the network after a Postiz delete. The CLI does not parse delete responses: after the owner's yes, record draft-deleted with --owner-approved"},
+    "read-list": {"api": "GET /public/v1/posts?startDate=&endDate=", "mcp_tool": "postsListTool", "evidence": "list"}
+  },
+  "id_field": "postId",
+  "id_pattern": "^\\S{1,200}$",
+  "naive_times": "UTC",
+  "statuses": {
+    "QUEUE": "scheduled_seen",
+    "PUBLISHED": "published_seen",
+    "ERROR": "failed",
+    "DRAFT": "unsettled",
+    "releaseId:missing": "unknown"
+  },
+  "errors": [
+    {"http": "429", "class": "rate-limit", "outcome": "none", "source": "https://docs.postiz.com/public-api.md"},
+    {"http": "401", "class": "auth", "outcome": "none", "source": "https://docs.postiz.com/public-api.md"},
+    {"http": "403", "class": "auth", "outcome": "none", "source": "https://docs.postiz.com/public-api.md"},
+    {"http": "400", "class": "composer-refused", "outcome": "none", "source": "https://docs.postiz.com/public-api.md"},
+    {"http": "413", "class": "composer-refused", "outcome": "none", "source": "https://docs.postiz.com/public-api.md"},
+    {"http": "5xx", "class": "unknown", "outcome": "unknown", "source": "https://docs.postiz.com/public-api.md: 5xx on a create may have saved the post"},
+    {"mcp": "errors", "class": "composer-refused", "outcome": "none", "source": "https://github.com/gitroomhq/postiz-app/blob/main/libraries/nestjs-libraries/src/chat/tools/integration.schedule.post.ts: validation errors return before any post is created"}
+  ],
+  "rate_limits": [
+    {"requirement": "postiz.api.creates_hour", "scope": "create", "note": "The public API page says 90 an hour (100 on the cloud); each endpoint's OpenAPI block says 30 an hour. Self-hosters set API_LIMIT.", "source": "https://docs.postiz.com/public-api.md", "read": "2026-12-19"}
+  ],
+  "docs": [
+    "https://docs.postiz.com/public-api/posts/list.md",
+    "https://docs.postiz.com/public-api/posts/create.md",
+    "https://docs.postiz.com/public-api/posts/delete.md",
+    "https://docs.postiz.com/public-api/posts/missing-content.md",
+    "https://docs.postiz.com/mcp/introduction.md",
+    "https://github.com/gitroomhq/postiz-app/blob/main/libraries/nestjs-libraries/src/chat/tools/posts.list.tool.ts"
+  ],
+  "read": "2026-12-19"
+}

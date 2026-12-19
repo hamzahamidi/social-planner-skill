@@ -1,0 +1,37 @@
+{
+  "name": "business-suite-facebook-csv",
+  "format": "csv",
+  "platform": "facebook",
+  "note": "Column names for the Meta Business Suite Insights content export, not yet checked against a real export. The import names every mapped column the file lacks and refuses a file with no mapped metric. If your export differs, copy this file, rename the columns and pass its path to --source.",
+  "columns": {
+    "platform_id": "Post ID",
+    "caption": "Description",
+    "published_at": "Publish time",
+    "kind": "Post type"
+  },
+  "time_formats": [
+    "%m/%d/%Y %H:%M",
+    "%Y-%m-%d %H:%M"
+  ],
+  "kinds": {
+    "Reel": "reel",
+    "Reels": "reel",
+    "Story": "story",
+    "Stories": "story",
+    "Photo": "post",
+    "Video": "post",
+    "Carousel": "post",
+    "Post": "post"
+  },
+  "metrics": {
+    "Views": "views",
+    "Reach": "reach",
+    "Likes": "likes",
+    "Reactions": "likes",
+    "Comments": "comments",
+    "Shares": "shares",
+    "Saves": "saves",
+    "Follows": "follows_from_post",
+    "Link clicks": "link_clicks"
+  }
+}

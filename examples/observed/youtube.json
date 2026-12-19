@@ -1,0 +1,18 @@
+{
+  "platform": "youtube",
+  "account": "main",
+  "read_at": "2026-12-14T09:40:00+01:00",
+  "source": "YouTube Studio, Content, Shorts tab",
+  "range": {
+    "from": "2026-12-22",
+    "to": "2026-12-22"
+  },
+  "items": [
+    {
+      "status": "scheduled",
+      "scheduled": "2026-12-22T19:00",
+      "caption": "One tide a day? #shorts\n\nWhy some coasts get one tide a day instead of two.\n\nFull tide guide: https://example.com/tides",
+      "platform_id": "yt-abc123"
+    }
+  ]
+}

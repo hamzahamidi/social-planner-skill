@@ -1,0 +1,36 @@
+{
+ "entries": [
+  {
+   "id": "all.video.audio_present",
+   "platform": "all",
+   "kind": null,
+   "path": "any",
+   "rule": "a video render has an audio stream",
+   "value": null,
+   "unit": null,
+   "label": "policy",
+   "source": "Project policy proposed with this registry; not in PLATFORM_REQUIREMENTS.md. The owner can delete the entry to turn the check off",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false,
+   "check": "audio_present",
+   "note": "A check the project chose, not a platform limit"
+  },
+  {
+   "id": "all.video.first_second_not_black",
+   "platform": "all",
+   "kind": null,
+   "path": "any",
+   "rule": "the first second of a video render is not black",
+   "value": 1,
+   "unit": "s",
+   "label": "policy",
+   "source": "Project policy proposed with this registry; not in PLATFORM_REQUIREMENTS.md. The owner can delete the entry to turn the check off",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false,
+   "check": "first_second_not_black",
+   "note": "A check the project chose, not a platform limit"
+  }
+ ]
+}

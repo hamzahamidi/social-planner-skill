@@ -1,0 +1,28 @@
+{
+  "name": "youtube-studio-csv",
+  "format": "csv",
+  "platform": "youtube",
+  "note": "Column names for the YouTube Studio Analytics advanced mode table export, not yet checked against a real export. The import names every mapped column the file lacks and refuses a file with no mapped metric. If your export differs, copy this file, rename the columns and pass its path to --source.",
+  "skip_rows": {
+    "Content": [
+      "Total"
+    ]
+  },
+  "columns": {
+    "platform_id": "Content",
+    "title": "Video title",
+    "published_at": "Video publish time"
+  },
+  "time_formats": [
+    "%b %d, %Y",
+    "%Y-%m-%d"
+  ],
+  "metrics": {
+    "Views": "views",
+    "Average view duration": "avg_view_duration_s",
+    "Subscribers": "follows_from_post",
+    "Likes": "likes",
+    "Comments added": "comments",
+    "Shares": "shares"
+  }
+}

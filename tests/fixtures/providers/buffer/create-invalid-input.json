@@ -1,0 +1,16 @@
+{
+  "provider": "buffer",
+  "call": "create",
+  "via": "api",
+  "read_at": "2026-12-14T10:05:00+01:00",
+  "http_status": 200,
+  "response": {
+    "data": {
+      "createPost": {
+        "message": "Text is required"
+      }
+    }
+  },
+  "source": "https://developers.buffer.com/guides/error-handling.html",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account. Copied from the InvalidInputError example, which selects no __typename."
+}

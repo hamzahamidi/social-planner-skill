@@ -1,0 +1,40 @@
+{
+  "provider": "buffer",
+  "call": "list",
+  "via": "api",
+  "read_at": "2026-12-14T10:30:00+01:00",
+  "http_status": 200,
+  "response": {
+    "data": {
+      "posts": {
+        "__typename": "PostsResults",
+        "edges": [
+          {
+            "__typename": "PostsEdge",
+            "cursor": "c0",
+            "node": {
+              "__typename": "Post",
+              "id": "65a1b2c3d4e5f6a7b8c9d0e1",
+              "status": "needs_approval",
+              "text": "Caption 0",
+              "dueAt": "2026-12-15T18:00:00.000Z",
+              "channelService": "instagram",
+              "schedulingType": "automatic",
+              "sentAt": null,
+              "error": null
+            }
+          }
+        ],
+        "pageInfo": {
+          "__typename": "PaginationPageInfo",
+          "hasNextPage": false,
+          "endCursor": "c0",
+          "hasPreviousPage": false,
+          "startCursor": "c0"
+        }
+      }
+    }
+  },
+  "source": "https://developers.buffer.com/guides/integrations/mcp.html",
+  "note": "Fictitious data in the shape the vendor documents, read on 2026-12-19. Not from a real account."
+}
