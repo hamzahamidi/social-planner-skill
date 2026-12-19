@@ -136,6 +136,38 @@ The drafts list offers one stale draft for deletion, with its replacement. Delet
 | `topic` | no | What the post is about, such as a product or series. The variety rules count it |
 | `replaces` | no | Id of the item this one replaces, so its old draft can be listed |
 
+### Logins
+
+Meta counts uploads per login, so the planner does too. Name the login each account posts through:
+
+```json
+"accounts": {"main": {"login": "meta-nextvariable"}}
+```
+
+Every manifest that names the same login shares one session, one reservation, one 24 h count and one restriction, wherever its folder is. A manifest that names none uses `meta-default`, which every such manifest shares. A login is lower case letters, digits, dots, dashes and underscores. All Facebook and Instagram items in one manifest must use one login.
+
+### Where the history lives
+
+Each manifest keeps its full history in `planner-log.jsonl` next to it. Facebook and Instagram pacing lives in a ledger per login, under `$SOCIAL_PLANNER_HOME` (default `~/.local/state/social-planner`, or `%LOCALAPPDATA%\social-planner` on Windows):
+
+- `ledgers/<login>.jsonl`: every Meta reservation, upload, error, session and restriction for that login.
+- `lock`: held by one writing command at a time, so two agents can never both be handed an item.
+- `quarantine/`: incomplete lines that `doctor --repair` moved out of a log.
+
+`doctor` reports the home, the ledger, a held lock, an unmigrated log and a log written by a newer version, with exit code 1 when anything needs attention.
+
+### Upgrading from 0.3.0 or earlier
+
+A log written before the ledger existed still holds the Meta uploads and blocks of the last 24 hours. Until they are copied, read commands warn and writing commands refuse. Between sessions, run once per manifest:
+
+```bash
+python3 skills/social-planner/planner.py --manifest manifest.json doctor --migrate --apply
+```
+
+It copies those entries into the login ledger and changes nothing in `planner-log.jsonl`. Running it again copies nothing new. Upgrade every installed copy first: an older copy does not read the ledger, so it would not see uploads made through another manifest.
+
+### Rules
+
 These rules can be overridden under `rules`, with their defaults:
 
 | Rule | Default |
@@ -189,6 +221,7 @@ Anything else is reported as ambiguous rather than guessed. Captions are compare
 - Never upload to Facebook and Instagram from one composer.
 - Never call a post verified until its saved caption has been read back in full.
 - Never delete a draft without the owner's explicit yes.
+- Never hand out a second item while one is reserved on the same Meta login, from any manifest.
 
 ## Learn from each other
 

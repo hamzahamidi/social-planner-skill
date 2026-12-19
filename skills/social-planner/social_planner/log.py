@@ -19,6 +19,7 @@ def log_path(manifest) -> Path:
 
 class TornTail(LogError):
     def __init__(self, path, entries, fragment):
+        self.path = Path(path)
         self.entries = entries
         self.fragment = fragment
         super().__init__(
@@ -64,7 +65,7 @@ def _ends_with_newline(path: Path) -> bool:
 
 
 def stamp(entry: dict, now: datetime) -> dict:
-    stamped = {"ts": iso(now), "version": __version__}
+    stamped = {"ts": iso(now), "version": __version__, "schema": 2}
     stamped.update(entry)
     return stamped
 

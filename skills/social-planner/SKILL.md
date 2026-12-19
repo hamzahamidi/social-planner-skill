@@ -11,7 +11,9 @@ A posting calendar lives in one manifest file. The platforms are read through th
 
 The CLI never logs in, posts or deletes anything. You do that in the browser. The CLI decides whether you may, and it records what happened.
 
-Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.json> <command>`. Commands that change state are dry runs until you add `--apply`. The log `planner-log.jsonl` sits next to the manifest. Add `--new-log` only to the very first `--apply` command for a new manifest. If the CLI says "no log at" at any other time, stop and ask the owner: the log was moved or deleted, and with it the upload counts and blocks.
+Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.json> <command>`. Commands that change state are dry runs until you add `--apply`.
+
+The log `planner-log.jsonl` sits next to the manifest, and Meta pacing sits in a ledger per login under `$SOCIAL_PLANNER_HOME`. Add `--new-log` only to the very first `--apply` command for a new manifest. If the CLI says "no log at" at any other time, stop and ask the owner: the log was moved or deleted, and with it the item history.
 
 ## Rules that are not yours to bend
 
@@ -24,6 +26,8 @@ Run it as `python3 <folder of this SKILL.md>/planner.py --manifest <manifest.jso
 | A reel goes to both Facebook and Instagram | Make two separate uploads, one platform each. Never use one composer for both. That is where captions get dropped. If it already happened, read both posts and run `audit --apply`: a post whose caption matches counts as done, and a mismatch goes to the owner. |
 | Drafts clutter the planner | Run `drafts`, show the list, and wait for an explicit yes naming those drafts. "Clean up when you can" is not a yes. Delete in the UI, then record each one with `--owner-approved`. |
 | A "Failed to publish" row sits on a day | That day is not covered. Report it as a gap. |
+| A command says another planner command holds the lock | Wait and run it again. Never delete the lock file. If the owner confirms the other process is gone, they can tell you to run `doctor --break-lock --reason "<their words>" --apply`. |
+| A command says entries predate the login ledger | Run `doctor --migrate --apply` once, between sessions, then carry on. |
 
 ## Agree on the mix first
 
@@ -51,15 +55,17 @@ An empty day is not a reason to post whatever is left over. If one topic has no 
    - Story weeks
 4. **Upload loop**, only after the owner agrees to the plan:
    1. Run `session start --apply`. If it is refused, report the time it gives and stop.
-   2. Run `next --apply`. It prints one item, its caption and the steps.
+   2. Run `next --apply`. It prints one item, its caption, the steps and a reservation such as `--op 3f9c2a1b7d40`. Pass that `--op` to `record`: only the agent holding the reservation can record the item.
    3. Upload that one item in the UI, to one platform, with the caption pasted exactly.
    4. Open the saved post and read the caption back in full.
-   5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --apply` instead. When the page says you are blocked or limited but shows no code, use `--error-code temporarily-blocked`: other codes do not stop uploads.
+   5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --op <op> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --op <op> --apply` instead. When the page says you are blocked or limited but shows no code, use `--error-code temporarily-blocked`: other codes do not stop uploads.
    6. Repeat from step 2 until `next` refuses. `next` hands out the earliest pending item. When the owner names the posts to do first, pass `--item ID` for each: the pacing rules and blocks still apply. Then run `session end --apply` and report.
 5. **Stories.** Run `stories`. Plan one or two a week. A Story with a link sticker is posted by hand, because the Instagram API cannot add link stickers. Tell the owner which ones those are.
 6. **Status.** At any time, `status` shows the session, the blocks, the pending item and the verified count.
 
 Meta defaults: 3 uploads per session, 120 s apart, 10 per rolling 24 h across all sessions, and 60 minutes between sessions. Error records count toward these limits. Sessions never end on their own: run `session end --apply` when you stop.
+
+These limits belong to the Meta login, not to the manifest. Every manifest whose accounts name the same login (or name none, and share `meta-default`) shares one session, one reservation, one 24 h count and one restriction. A reservation does not expire: after 30 minutes `status` says to look at the platform before recording, and the item still counts until it is recorded.
 
 ## Command reference
 
@@ -71,13 +77,14 @@ stories [OBSERVED.json...]
 mix [OBSERVED.json...]
 session start|end --apply
 next [--platform youtube|facebook|instagram|x] [--item ID] --apply
-record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--platform-id ID] --apply
-record ID --result error --error-code CODE [--message TEXT] --apply
+record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--platform-id ID] --op OP --apply
+record ID --result error --error-code CODE [--message TEXT] --op OP --apply
 record ID --result caption-fixed --caption-readback-file FILE --apply
 record ID --result draft-deleted --platform-id DRAFT_ID --owner-approved --apply
 unblock --reason "owner's words" [--kind restriction|caption-mismatch] --apply
 status
 log [--tail N]
+doctor [--migrate | --repair | --break-lock --reason "owner's words"] [--apply]
 ```
 
 Any `--apply` command also takes `--new-log`, for the first write of a new manifest only.

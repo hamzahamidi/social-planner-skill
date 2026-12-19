@@ -2,6 +2,7 @@ import math
 from datetime import timedelta
 
 from .captions import compare, looks_truncated
+from .state import last_upload
 from .timeutil import iso
 
 RESULTS = ("uploaded", "error", "caption-fixed", "draft-deleted")
@@ -22,8 +23,11 @@ def expected_text(item) -> str:
 def session_start(state, rules, now) -> dict:
     if state.session:
         raise Refusal(f"session {state.session['id']} is already open")
+    if state.unknown_safety:
+        raise Refusal(f"the log holds a {state.unknown_safety[0]['cmd']} entry this version does not know; "
+                      "upgrade the planner before uploading")
     if state.meta_uploads:
-        allowed = state.meta_uploads[-1]["ts"] + timedelta(minutes=rules.meta_session_break_minutes)
+        allowed = last_upload(state) + timedelta(minutes=rules.meta_session_break_minutes)
         if now < allowed:
             raise Refusal(f"next session allowed at {iso(allowed)}")
     return {"cmd": "session-start", "id": now.strftime("s%Y%m%dT%H%M%S")}
@@ -42,6 +46,9 @@ def _block(state, kind):
 
 
 def _check_meta(state, rules, now):
+    if state.unknown_safety:
+        raise Refusal(f"the log holds a {state.unknown_safety[0]['cmd']} entry this version does not know; "
+                      "upgrade the planner before uploading")
     if not state.session:
         raise Refusal("no open session")
     restriction = _block(state, "restriction")
@@ -51,7 +58,7 @@ def _check_meta(state, rules, now):
     if len(in_session) >= rules.meta_uploads_per_session:
         raise Refusal(f"session cap of {rules.meta_uploads_per_session} Meta uploads reached")
     if state.meta_uploads:
-        wait = (state.meta_uploads[-1]["ts"] + timedelta(seconds=rules.meta_gap_seconds) - now).total_seconds()
+        wait = (last_upload(state) + timedelta(seconds=rules.meta_gap_seconds) - now).total_seconds()
         if wait > 0:
             raise Refusal(f"wait {math.ceil(wait)} s after the last Meta upload")
     recent = [u for u in state.meta_uploads if u["ts"] > now - timedelta(hours=24)]
@@ -79,6 +86,10 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
             raise Refusal("nothing left to upload")
         chosen = candidates[0]
     if chosen.is_meta:
+        if state.login_pending:
+            other = state.login_pending
+            raise Refusal(f"the Meta login is reserved for {other['item']} from {other.get('manifest')}; "
+                          "that upload must be recorded first")
         _check_meta(state, manifest.rules, now)
     return {"cmd": "next", "item": chosen.id, "platform": chosen.platform}
 
@@ -102,14 +113,15 @@ def _named_item(manifest, state, now, platform, item_id, live_ok):
     return chosen
 
 
-def instructions(item) -> list:
+def instructions(item, op=None) -> list:
+    tag = f" --op {op}" if op else ""
     steps = [
         f"Upload {item.render} to {item.platform} ({item.account}) as a {item.kind}, scheduled {iso(item.scheduled)}.",
         "Post to this one platform only; do not cross-post from the same composer.",
         "Paste the caption exactly as given.",
         "After saving, open the saved post and read the full caption back from the platform.",
-        f"Then run: record {item.id} --result uploaded --caption-readback <text> --platform-id <id> --apply",
-        "On any error, run: record ITEM --result error --error-code CODE --apply, then stop.",
+        f"Then run: record {item.id} --result uploaded --caption-readback <text> --platform-id <id>{tag} --apply",
+        f"On any error, run: record {item.id} --result error --error-code CODE{tag} --apply, then stop.",
     ]
     if item.platform == "youtube" and item.title:
         steps.insert(3, "Read back the title too and pass it with --title-readback.")
@@ -117,7 +129,7 @@ def instructions(item) -> list:
 
 
 def record(manifest, state, item_id, result, now, readback=None, platform_id=None, code=None,
-           message=None, owner_approved=False) -> dict:
+           message=None, owner_approved=False, op=None) -> dict:
     if result not in RESULTS:
         raise Refusal(f"result must be one of {', '.join(RESULTS)}")
     try:
@@ -129,6 +141,11 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
         entry["platform_id"] = platform_id
     if result in ("uploaded", "error") and (not state.pending or state.pending["item"] != item.id):
         raise Refusal(f"item {item.id} was not issued by next; run next first")
+    if result in ("uploaded", "error") and state.pending.get("op"):
+        if op != state.pending["op"]:
+            raise Refusal(f"pass --op {state.pending['op']}: the reservation next printed for {item.id}"
+                          if op is None else f"op {op} does not match the reservation for {item.id}")
+        entry["op"] = op
     if result == "caption-fixed" and not any(
         b["kind"] == "caption-mismatch" and b.get("item") == item.id for b in state.blocks
     ):

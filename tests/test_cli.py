@@ -8,7 +8,7 @@ from pathlib import Path
 from social_planner.cli import main
 from social_planner.log import read_log
 from social_planner.media import Probe
-from tests.helpers import FakeClock, item, reading, seen, write_json, write_manifest
+from tests.helpers import FakeClock, isolate_home, item, op_of, reading, seen, write_json, write_manifest
 
 
 def probe(path):
@@ -17,6 +17,7 @@ def probe(path):
 
 class CliTests(unittest.TestCase):
     def setUp(self):
+        self.home = isolate_home(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         for n in range(4):
@@ -69,7 +70,7 @@ class CliTests(unittest.TestCase):
             code, out, _ = self.run_cli("--apply", "next")
             self.assertEqual(code, 0, out)
             self.assertIn(f"ig{n}", out)
-            code, out, _ = self.run_cli("--apply", "record", f"ig{n}", "--result", "uploaded",
+            code, out, _ = self.run_cli("--apply", "record", f"ig{n}", "--result", "uploaded", "--op", op_of(out),
                                         "--caption-readback", f"Caption {n}", "--platform-id", f"P{n}")
             self.assertEqual(code, 0, out)
             self.clock.advance(120)
@@ -101,10 +102,11 @@ class CliTests(unittest.TestCase):
 
     def test_readback_from_file(self):
         self.run_cli("--apply", "session", "start")
-        self.run_cli("--apply", "next")
+        op = op_of(self.run_cli("--apply", "next")[1])
         cap = self.dir / "readback.txt"
         cap.write_text("Caption 0\n", encoding="utf-8")
-        code, out, _ = self.run_cli("--apply", "record", "ig0", "--result", "uploaded", "--caption-readback-file", str(cap))
+        code, out, _ = self.run_cli("--apply", "record", "ig0", "--result", "uploaded", "--op", op,
+                                    "--caption-readback-file", str(cap))
         self.assertEqual(code, 0, out)
 
     def test_audit_json_output_has_summary_keys(self):
@@ -122,8 +124,9 @@ class CliTests(unittest.TestCase):
 
     def test_drafts_text_lists_replacement(self):
         self.run_cli("--apply", "session", "start")
-        self.run_cli("--apply", "next")
-        self.run_cli("--apply", "record", "ig0", "--result", "uploaded", "--caption-readback", "Caption 0", "--platform-id", "NEW")
+        op = op_of(self.run_cli("--apply", "next")[1])
+        self.run_cli("--apply", "record", "ig0", "--result", "uploaded", "--op", op, "--caption-readback", "Caption 0",
+                     "--platform-id", "NEW")
         obs = write_json(self.dir, "ig.json", reading("instagram", [
             seen("2026-12-15T19:00", "Caption 0", platform_id="NEW"),
             seen(None, "Caption 0", status="draft", platform_id="OLD"),

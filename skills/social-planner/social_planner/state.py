@@ -18,6 +18,8 @@ class State:
     last_audit: Optional[dict] = None
     live_ok: dict = field(default_factory=dict)
     other_posts: dict = field(default_factory=dict)
+    login_pending: Optional[dict] = None
+    unknown_safety: list = field(default_factory=list)
 
     def session_meta_uploads(self) -> list:
         if not self.session:
@@ -32,7 +34,8 @@ def _ts(entry) -> datetime:
 def _apply_record(state: State, entry: dict) -> None:
     item = entry["item"]
     result = entry["result"]
-    if state.pending and state.pending["item"] == item:
+    if state.pending and state.pending["item"] == item and (
+            not state.pending.get("op") or not entry.get("op") or entry["op"] == state.pending["op"]):
         state.pending = None
     if entry.get("platform_id"):
         state.platform_ids.setdefault(item, [])
@@ -41,7 +44,7 @@ def _apply_record(state: State, entry: dict) -> None:
     if result in ("uploaded", "error") and entry.get("platform") in META_PLATFORMS:
         state.meta_uploads.append({
             "ts": _ts(entry),
-            "session": state.session["id"] if state.session else None,
+            "session": entry["session"] if "session" in entry else (state.session["id"] if state.session else None),
             "item": item,
         })
     if result == "uploaded":
@@ -83,6 +86,14 @@ def _apply_audit(state: State, entry: dict) -> None:
             state.other_posts.setdefault((p["platform"], p["account"]), []).append(p)
 
 
+KNOWN = {"session-start", "session-end", "next", "record", "unblock", "audit", "refused", "drafts", "migrated",
+         "lock-broken", "repaired"}
+
+
+def last_upload(state: State):
+    return max((u["ts"] for u in state.meta_uploads), default=None)
+
+
 def replay(entries: list) -> State:
     state = State()
     for entry in entries:
@@ -92,7 +103,9 @@ def replay(entries: list) -> State:
         elif cmd == "session-end":
             state.session = None
         elif cmd == "next":
-            state.pending = {"item": entry["item"], "platform": entry["platform"], "issued": _ts(entry)}
+            state.pending = {"item": entry["item"], "platform": entry["platform"], "issued": _ts(entry),
+                             "op": entry.get("op"), "lease_until": entry.get("lease_until"),
+                             "manifest": entry.get("manifest")}
         elif cmd == "record":
             _apply_record(state, entry)
         elif cmd == "unblock":
@@ -101,4 +114,6 @@ def replay(entries: list) -> State:
         elif cmd == "audit":
             state.last_audit = entry
             _apply_audit(state, entry)
+        elif cmd not in KNOWN and entry.get("safety"):
+            state.unknown_safety.append(entry)
     return state

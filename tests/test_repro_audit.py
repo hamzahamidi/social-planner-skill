@@ -11,13 +11,13 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from social_planner import gate
-from social_planner.cli import COMMANDS, Context, build_parser, main
+from social_planner.cli import main
 from social_planner.gate import Refusal
 from social_planner.log import read_log, stamp
 from social_planner.manifest import load_manifest
 from social_planner.media import Probe
 from social_planner.state import replay
-from tests.helpers import FakeClock, item, reading, seen, write_json, write_manifest
+from tests.helpers import FakeClock, isolate_home, item, op_of, reading, seen, write_json, write_manifest
 
 
 def probe(path):
@@ -26,6 +26,7 @@ def probe(path):
 
 class CliRepro(unittest.TestCase):
     def setUp(self):
+        self.home = isolate_home(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         items = [item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"Caption {n}") for n in range(4)]
@@ -42,36 +43,24 @@ class CliRepro(unittest.TestCase):
             code = main(["--manifest", str(manifest or self.manifest), *args], clock=self.clock, probe=probe)
         return code, out.getvalue(), err.getvalue()
 
-    def context(self, *args):
-        args = build_parser().parse_args(["--manifest", str(self.manifest), *args])
-        args.observed = []
-        return Context(args, self.clock, probe)
-
-    def test_A1_two_agents_both_get_an_item_and_the_first_cannot_record(self):
-        """Expected after the fix: the second next refuses because an item is pending."""
+    def test_A1_a_second_agent_is_refused_while_an_item_is_reserved(self):
         self.run_cli("session", "start", "--apply", "--new-log")
-        first, second = self.context("next", "--apply"), self.context("next", "--apply")
-        with redirect_stdout(io.StringIO()):
-            self.assertEqual(COMMANDS["next"](first), 0)
-            self.assertEqual(COMMANDS["next"](second), 0)
-        issued = [e["item"] for e in read_log(self.log) if e["cmd"] == "next"]
-        self.assertEqual(issued, ["ig0", "ig0"])
-        self.assertEqual(sum(1 for e in read_log(self.log) if e["cmd"] == "next"), 2)
+        code, first, _ = self.run_cli("next", "--apply")
+        self.assertEqual(code, 0)
+        code, out, _ = self.run_cli("next", "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("still pending", out)
+        self.assertEqual([e["item"] for e in read_log(self.log) if e["cmd"] == "next"], ["ig0"])
 
-    def test_A1_a_second_agent_leaves_the_first_upload_unrecordable(self):
-        """Expected after the fix: the second next refuses, so the first upload is recorded and counted."""
-        self.manifest = write_manifest(self.dir, [item(f"ig{n}", scheduled=f"2026-12-2{n}T19:00",
-                                                       caption=f"C{n}") for n in range(4)],
-                                       meta_uploads_per_24h=1)
+    def test_A1_only_the_holder_of_the_reservation_can_record_it(self):
         self.run_cli("session", "start", "--apply", "--new-log")
-        a, b = self.context("next", "--apply", "--item", "ig0"), self.context("next", "--apply", "--item", "ig1")
-        with redirect_stdout(io.StringIO()):
-            COMMANDS["next"](a)
-            COMMANDS["next"](b)
-        self.assertEqual(self.run_cli("record", "ig0", "--result", "uploaded", "--caption-readback", "C0",
-                                      "--apply")[0], 1)
-        self.assertEqual(self.run_cli("record", "ig1", "--result", "uploaded", "--caption-readback", "C1",
-                                      "--apply")[0], 0)
+        op = op_of(self.run_cli("next", "--apply")[1])
+        record = ("record", "ig0", "--result", "uploaded", "--caption-readback", "Caption 0", "--apply")
+        code, out, _ = self.run_cli(*record)
+        self.assertIn(f"pass --op {op}", out)
+        code, out, _ = self.run_cli(*record, "--op", "000000000000")
+        self.assertIn("does not match", out)
+        self.assertEqual(self.run_cli(*record, "--op", op)[0], 0)
 
     def test_A2_a_torn_last_line_warns_on_reads_and_stops_writes(self):
         self.run_cli("session", "start", "--apply", "--new-log")
@@ -92,20 +81,20 @@ class CliRepro(unittest.TestCase):
         self.run_cli("next", "--apply")
         self.assertEqual([e["cmd"] for e in read_log(self.log)], ["session-start", "next"])
 
-    def test_A3_a_second_manifest_folder_gets_a_fresh_meta_budget(self):
-        """Expected after the fix: the 24 h count is per Meta login, whatever the manifest."""
+    def test_A3_two_manifests_on_one_login_share_one_meta_budget(self):
         self.manifest = write_manifest(self.dir, [item("a", caption="A")], meta_uploads_per_24h=1)
         self.run_cli("session", "start", "--apply", "--new-log")
-        self.run_cli("next", "--apply")
-        self.run_cli("record", "a", "--result", "uploaded", "--caption-readback", "A", "--apply")
+        op = op_of(self.run_cli("next", "--apply")[1])
+        self.run_cli("record", "a", "--result", "uploaded", "--caption-readback", "A", "--op", op, "--apply")
+        self.run_cli("session", "end", "--apply")
         other_dir = self.dir / "other"
         other_dir.mkdir()
         other = write_manifest(other_dir, [item("b", caption="B")], meta_uploads_per_24h=1)
         self.clock.advance(3600 * 2)
         self.assertEqual(self.run_cli("session", "start", "--apply", "--new-log", manifest=other)[0], 0)
         code, out, _ = self.run_cli("next", "--apply", manifest=other)
-        self.assertEqual(code, 0)
-        self.assertIn("NEXT b", out)
+        self.assertEqual(code, 1)
+        self.assertIn("24 h cap of 1", out)
 
     def test_A10_log_entry_without_ts_exits_2_with_the_line(self):
         self.log.write_text('{"cmd": "record", "item": "ig0", "platform": "instagram", "result": "error"}\n',
@@ -117,6 +106,7 @@ class CliRepro(unittest.TestCase):
 
 class GateRepro(unittest.TestCase):
     def setUp(self):
+        self.home = isolate_home(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         items = [item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"Caption {n}") for n in range(4)]
@@ -230,9 +220,11 @@ class GateRepro(unittest.TestCase):
 
 class ObservationRepro(CliRepro):
     def upload(self, item_id, caption, platform_id=None):
-        self.run_cli("next", "--apply", "--item", item_id)
+        op = op_of(self.run_cli("next", "--apply", "--item", item_id)[1])
         extra = ("--platform-id", platform_id) if platform_id else ()
-        self.run_cli("record", item_id, "--result", "uploaded", "--caption-readback", caption, *extra, "--apply")
+        code, out, _ = self.run_cli("record", item_id, "--result", "uploaded", "--op", op, "--caption-readback", caption,
+                                    *extra, "--apply")
+        self.assertEqual(code, 0, out)
         self.clock.advance(120)
 
     def test_A11_a_recorded_id_that_no_reading_shows_is_not_reported(self):
