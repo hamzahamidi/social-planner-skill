@@ -5,7 +5,7 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import __version__, gate, render, store, variety
+from . import __version__, gate, pacing, render, store, variety
 from .audit import _failed_item, evidence, run_audit
 from .drafts import run_drafts
 from .log import SCHEMA, LogError, TornTail, append, log_path, read_log, stamp
@@ -337,6 +337,7 @@ def _status(ctx):
     s = ctx.state
     now = ctx.clock.now()
     lease = s.pending.get("lease_until") if s.pending else None
+    current = pacing.ramp(s, ctx.manifest.rules, now)
     other = s.login_pending
     data = {
         "login": ctx.manifest.meta_login,
@@ -348,11 +349,14 @@ def _status(ctx):
         "session": s.session["id"] if s.session else None,
         "session_meta_uploads": len(s.session_meta_uploads()),
         "meta_uploads_24h": sum(1 for u in s.meta_uploads if (now - u["ts"]).total_seconds() < 86400),
+        "meta_cap_24h": current.cap,
+        "clean_days": current.clean_days,
+        "next_step": iso(current.next_step) if current.next_step else None,
         "pending": s.pending["item"] if s.pending else None,
         "blocks": [{k: v for k, v in b.items()} for b in s.blocks],
         "planned": len(ctx.manifest.items),
         "states": {it.id: item_state(s, it.id, fingerprint(it)) for it in ctx.manifest.items},
-        "next_meta_upload": _next_meta_time(s, ctx.manifest.rules, now),
+        "next_meta_upload": _next_meta_time(s, ctx.manifest.rules, now, current.cap),
     }
     data["verified"] = sorted(i for i, st in data["states"].items() if st in DONE)
     counts = {}
@@ -363,7 +367,11 @@ def _status(ctx):
     data["attention"] = [{"item": i, "state": st, "next_step": NEXT_STEP[st]} for i, st in attention]
     text = "\n".join([
         f"Session: {data['session'] or 'none'} ({data['session_meta_uploads']} Meta uploads in it)",
-        f"Meta uploads in the last 24 h: {data['meta_uploads_24h']} of {ctx.manifest.rules.meta_uploads_per_24h}",
+        f"Meta uploads in the last 24 h: {data['meta_uploads_24h']} of {current.cap} ("
+        + (f"clean for {current.clean_days} days, " if current.baseline else "")
+        + ("at the ceiling)" if current.cap >= ctx.manifest.rules.meta_uploads_ceiling_24h else
+           f"next step {current.next_step.astimezone(ctx.manifest.timezone):%Y-%m-%d})" if current.next_step else
+           "the ramp starts with the first Meta upload)"),
         f"Login: {data['login']} (ledger {data['ledger']})",
         f"Pending: {data['pending'] or 'none'}" + (f" (--op {data['op']}, reserved until {lease})" if data["op"] else ""),
         *(["Reservation expired: look at the platform before recording; it still counts until recorded."]
@@ -379,14 +387,14 @@ def _status(ctx):
     return 1 if s.blocks or attention else 0
 
 
-def _next_meta_time(state, rules, now):
+def _next_meta_time(state, rules, now, cap):
     if not state.meta_uploads:
         return None
     times = sorted(u["ts"] for u in state.meta_uploads)
     allowed = times[-1] + timedelta(seconds=rules.meta_gap_seconds)
     recent = [t for t in times if t > now - timedelta(hours=24)]
-    if len(recent) >= rules.meta_uploads_per_24h:
-        allowed = max(allowed, recent[len(recent) - rules.meta_uploads_per_24h] + timedelta(hours=24))
+    if len(recent) >= cap:
+        allowed = max(allowed, recent[len(recent) - cap] + timedelta(hours=24))
     return iso(allowed) if allowed > now else None
 
 
