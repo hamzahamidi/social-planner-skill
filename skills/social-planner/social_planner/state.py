@@ -41,7 +41,7 @@ def _apply_record(state: State, entry: dict) -> None:
         state.platform_ids.setdefault(item, [])
         if entry["platform_id"] not in state.platform_ids[item]:
             state.platform_ids[item].append(entry["platform_id"])
-    if result in ("uploaded", "error") and entry.get("platform") in META_PLATFORMS:
+    if result in ("uploaded", "error") and entry.get("platform") in META_PLATFORMS and entry.get("counts", True):
         state.meta_uploads.append({
             "ts": _ts(entry),
             "session": entry["session"] if "session" in entry else (state.session["id"] if state.session else None),

@@ -21,6 +21,7 @@ The log `planner-log.jsonl` sits next to the manifest, and Meta pacing sits in a
 |---|---|
 | `next` says REFUSED | Stop that platform. Report the reason to the owner. Do not work around it: no other browser, no phone app, no other account. A pacing refusal (session cap, gap, 24 h cap) ends on its own; continue after it only if the owner asked for the whole batch. A block never ends on its own. |
 | A record sets a `restriction` block (error 1390008, 368, or `--error-code temporarily-blocked`) | Stop every Facebook and Instagram upload. Never retry and never schedule a retry. Uploads resume only after the owner tells you to run `unblock --kind restriction`, and you quote their words in `--reason`. YouTube and X can go on with `next --platform youtube` or `--platform x`. |
+| A record sets an `unknown` block | The error may have saved a post. Stop Facebook and Instagram uploads. Read the platform, then run `reconcile` with that reading. If the owner checks by hand, they can tell you to run `unblock --kind unknown`. |
 | A record sets a `caption-mismatch` block | Stop all uploads. Tell the owner what the platform shows against what was planned. Fix it only with their go-ahead, then read it back and record `caption-fixed`. `caption-fixed` only works on an item with a recorded mismatch. |
 | A toast says "scheduled" | The upload is not verified yet. Open the saved post, read the full caption, and pass it to `record`. |
 | A reel goes to both Facebook and Instagram | Make two separate uploads, one platform each. Never use one composer for both. That is where captions get dropped. If it already happened, read both posts and run `audit --apply`: a post whose caption matches counts as done, and a mismatch goes to the owner. |
@@ -58,7 +59,7 @@ An empty day is not a reason to post whatever is left over. If one topic has no 
    2. Run `next --apply`. It prints one item, its caption, the steps and a reservation such as `--op 3f9c2a1b7d40`. Pass that `--op` to `record`: only the agent holding the reservation can record the item.
    3. Upload that one item in the UI, to one platform, with the caption pasted exactly.
    4. Open the saved post and read the caption back in full.
-   5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --op <op> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --op <op> --apply` instead. When the page says you are blocked or limited but shows no code, use `--error-code temporarily-blocked`: other codes do not stop uploads.
+   5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --op <op> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --op <op> --apply` instead. Copy the page's message into `--message`: the planner classifies the error from the code and the message. An error it cannot classify blocks the Meta login. Pass `--outcome none` only when you can see that nothing was saved, such as the composer still open with Schedule disabled, and say so in `--message`. A composer refusal with `--outcome none` takes no slot. `--class` can only make an error stricter.
    6. Repeat from step 2 until `next` refuses. `next` hands out the earliest pending item. When the owner names the posts to do first, pass `--item ID` for each: the pacing rules and blocks still apply. Then run `session end --apply` and report.
 5. **Stories.** Run `stories`. Plan one or two a week. A Story with a link sticker is posted by hand, because the Instagram API cannot add link stickers. Tell the owner which ones those are.
 6. **Status.** At any time, `status` shows the session, the blocks, the pending item and the verified count.
@@ -78,10 +79,10 @@ mix [OBSERVED.json...]
 session start|end --apply
 next [--platform youtube|facebook|instagram|x] [--item ID] --apply
 record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--platform-id ID] --op OP --apply
-record ID --result error --error-code CODE [--message TEXT] --op OP --apply
+record ID --result error [--error-code CODE] --message TEXT [--outcome none|unknown] [--class CLASS] --op OP --apply
 record ID --result caption-fixed --caption-readback-file FILE --apply
 record ID --result draft-deleted --platform-id DRAFT_ID --owner-approved --apply
-unblock --reason "owner's words" [--kind restriction|caption-mismatch] --apply
+unblock --reason "owner's words" [--kind restriction|unknown|auth|caption-mismatch] --apply
 status
 log [--tail N]
 doctor [--migrate | --repair | --break-lock --reason "owner's words"] [--apply]

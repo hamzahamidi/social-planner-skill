@@ -7,12 +7,12 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from .log import LogError
+from .log import SCHEMA, LogError
 from .manifest import LOGIN_PATTERN
 from .model import META_PLATFORMS
 
-SCHEMA = 2
 LOCK_WAIT_SECONDS = 10.0
+LOGIN_BLOCKS = ("restriction", "unknown", "auth")
 
 
 class LockBusy(LogError):
@@ -114,7 +114,7 @@ def ledger_copy(entry: dict) -> bool:
     if cmd == "record":
         return entry.get("platform") in META_PLATFORMS and entry.get("result") in ("uploaded", "error")
     if cmd == "unblock":
-        return entry.get("kind") == "restriction"
+        return entry.get("kind") in LOGIN_BLOCKS
     return False
 
 

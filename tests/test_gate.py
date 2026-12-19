@@ -101,6 +101,7 @@ class GateTests(unittest.TestCase):
         self.start()
         self.upload_one()
         self.record(self.next()["item"], result="error", code="500")
+        self.apply(gate.unblock(self.state, "owner checked: nothing was saved", "unknown"))
         self.clock.advance(120)
         self.end()
         self.clock.advance(3600)

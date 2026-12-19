@@ -1,6 +1,7 @@
 import math
 from datetime import timedelta
 
+from . import errors
 from .captions import compare, looks_truncated
 from .state import last_upload
 from .timeutil import iso
@@ -53,7 +54,16 @@ def _check_meta(state, rules, now):
         raise Refusal("no open session")
     restriction = _block(state, "restriction")
     if restriction:
-        raise Refusal(f"blocked: restriction on {restriction.get('item')}; only the owner can lift it with unblock")
+        raise Refusal(f"blocked: restriction on {restriction.get('item')}; only the owner can lift it with "
+                      "unblock --kind restriction")
+    unknown = _block(state, "unknown")
+    if unknown:
+        raise Refusal(f"blocked: the error on {unknown.get('item')} may have saved a post; run reconcile with a fresh "
+                      "reading of the platform, or the owner can lift it with unblock --kind unknown")
+    auth = _block(state, "auth")
+    if auth:
+        raise Refusal(f"blocked: sign-in problem on {auth.get('item')}; once the owner has signed in, "
+                      "unblock --kind auth")
     in_session = state.session_meta_uploads()
     if len(in_session) >= rules.meta_uploads_per_session:
         raise Refusal(f"session cap of {rules.meta_uploads_per_session} Meta uploads reached")
@@ -129,7 +139,7 @@ def instructions(item, op=None) -> list:
 
 
 def record(manifest, state, item_id, result, now, readback=None, platform_id=None, code=None,
-           message=None, owner_approved=False, op=None) -> dict:
+           message=None, owner_approved=False, op=None, error_class=None, outcome="unknown") -> dict:
     if result not in RESULTS:
         raise Refusal(f"result must be one of {', '.join(RESULTS)}")
     try:
@@ -159,11 +169,23 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
         if not entry["matched"] and result == "uploaded":
             entry["block"] = {"kind": "caption-mismatch", "item": item.id}
     if result == "error":
+        if outcome not in errors.OUTCOMES:
+            raise Refusal(f"--outcome must be one of {', '.join(errors.OUTCOMES)}")
+        if outcome == "none" and not (message or "").strip():
+            raise Refusal("--outcome none needs --message with what shows nothing was saved, such as the composer "
+                          "still open with Schedule disabled")
+        if error_class is not None and error_class not in errors.ORDER:
+            raise Refusal(f"--class must be one of {', '.join(errors.ORDER)}")
         entry["code"] = str(code) if code is not None else None
         if message:
             entry["message"] = message
-        if entry["code"] in manifest.rules.restriction_codes:
-            entry["block"] = {"kind": "restriction", "item": item.id, "code": entry["code"]}
+        entry["class"] = errors.resolve(item.platform, entry["code"], message, manifest.rules.restriction_codes,
+                                        error_class)
+        entry["outcome"] = outcome
+        entry["counts"] = errors.counts_as_upload(entry["class"], outcome)
+        kind = errors.LOGIN_BLOCK.get(entry["class"]) if item.is_meta else None
+        if kind:
+            entry["block"] = {"kind": kind, "item": item.id, "code": entry["code"]}
     if result == "draft-deleted":
         if not owner_approved:
             raise Refusal("draft-deleted needs --owner-approved: delete only after the owner's explicit yes")
@@ -177,7 +199,7 @@ def unblock(state, reason, kind=None) -> dict:
     if not reason or not reason.strip():
         raise Refusal("a reason is required: quote the owner's instruction")
     kinds = sorted({b["kind"] for b in state.blocks})
-    if kind is None and ("restriction" in kinds or len(kinds) > 1):
+    if kind is None and (set(kinds) - {"caption-mismatch"} or len(kinds) > 1):
         raise Refusal(f"name the block to lift with --kind: active blocks are {', '.join(kinds)}")
     if kind is not None and kind not in kinds:
         raise Refusal(f"no {kind} block is active; active blocks are {', '.join(kinds)}")

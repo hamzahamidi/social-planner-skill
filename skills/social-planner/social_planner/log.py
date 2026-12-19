@@ -7,6 +7,7 @@ from . import __version__
 from .timeutil import iso
 
 LOG_NAME = "planner-log.jsonl"
+SCHEMA = 3
 
 
 class LogError(Exception):
@@ -69,7 +70,7 @@ def _ends_with_newline(path: Path) -> bool:
 
 
 def stamp(entry: dict, now: datetime) -> dict:
-    stamped = {"ts": iso(now), "version": __version__, "schema": 2}
+    stamped = {"ts": iso(now), "version": __version__, "schema": SCHEMA}
     stamped.update(entry)
     return stamped
 

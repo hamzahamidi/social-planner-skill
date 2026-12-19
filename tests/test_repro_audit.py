@@ -133,14 +133,19 @@ class GateRepro(unittest.TestCase):
         return self.apply(gate.record(self.manifest, self.state, item_id, result, self.clock.now(),
                                       readback=readback, **kw))
 
-    def test_A4_an_uncoded_temporarily_blocked_error_sets_no_block(self):
-        """Expected after the fix: any Meta error that is not classified as safe blocks Meta uploads."""
+    def test_A4_an_uncoded_block_message_restricts_and_an_unknown_error_blocks(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         issued = self.next()
         entry = self.record(issued["item"], "error", code=None, message="You're temporarily blocked")
-        self.assertNotIn("block", entry)
+        self.assertEqual(entry["block"]["kind"], "restriction")
+        self.apply(gate.unblock(self.state, "owner: go on", "restriction"))
         self.clock.advance(120)
-        self.assertEqual(self.next()["cmd"], "next")
+        entry = self.record(self.next()["item"], "error", code="500", message="Something went wrong")
+        self.assertEqual((entry["class"], entry["block"]["kind"]), ("unknown", "unknown"))
+        self.clock.advance(120)
+        with self.assertRaises(Refusal) as caught:
+            self.next()
+        self.assertIn("reconcile", caught.exception.reason)
 
     def test_A5_an_error_record_reissues_the_same_item(self):
         """Expected after the fix: an error with an unknown outcome needs reconcile before a retry."""
@@ -148,6 +153,9 @@ class GateRepro(unittest.TestCase):
         first = self.next()
         self.record(first["item"], "error", code="timeout")
         self.clock.advance(120)
+        with self.assertRaises(Refusal):
+            self.next()
+        self.apply(gate.unblock(self.state, "owner checked the platform", "unknown"))
         self.assertEqual(self.next()["item"], first["item"])
 
     def test_A6_an_uploaded_item_is_never_issued_again(self):
@@ -210,12 +218,27 @@ class GateRepro(unittest.TestCase):
         self.apply(gate.unblock(self.state, "owner fixed the caption", "caption-mismatch"))
         self.assertEqual([b["kind"] for b in self.state.blocks], ["restriction"])
 
-    def test_A15_an_error_that_uploaded_nothing_takes_a_24h_slot(self):
-        """Expected after the fix: a refusal by the composer (such as the Facebook link limit) is not an upload."""
+    def test_A15_a_composer_refusal_that_saved_nothing_takes_no_slot(self):
+        self.manifest = load_manifest(write_manifest(self.dir, [item("fb0", platform="facebook", caption="C")]))
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
-        first = self.next()
-        self.record(first["item"], "error", code="fb-link-limit")
+        self.next()
+        link_limit = "You've used all 8 of your Facebook links this month. Your limit resets January 1."
+        entry = self.record("fb0", "error", message=link_limit, outcome="none")
+        self.assertEqual((entry["class"], entry["counts"]), ("composer-refused", False))
+        self.assertEqual(len(self.state.meta_uploads), 0)
+
+    def test_A15_the_same_refusal_with_an_unknown_outcome_still_counts(self):
+        self.manifest = load_manifest(write_manifest(self.dir, [item("fb0", platform="facebook", caption="C")]))
+        self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
+        self.next()
+        self.record("fb0", "error", message="You've used all 8 of your Facebook links this month.")
         self.assertEqual(len(self.state.meta_uploads), 1)
+
+    def test_A15_an_agent_cannot_make_an_error_looser(self):
+        self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
+        entry = self.record(self.next()["item"], "error", code="1390008", message="saved nothing",
+                            outcome="none", error_class="transient")
+        self.assertEqual((entry["class"], entry["counts"]), ("restriction", True))
 
 
 class ObservationRepro(CliRepro):

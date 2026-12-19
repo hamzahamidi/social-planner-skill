@@ -71,9 +71,12 @@ def build_parser():
     p.add_argument("--message")
     p.add_argument("--owner-approved", action="store_true")
     p.add_argument("--op", help="the reservation id that next printed")
+    p.add_argument("--outcome", choices=["none", "unknown"], default="unknown",
+                   help="none only when you can see nothing was saved; anything else is unknown")
+    p.add_argument("--class", dest="error_class", help="a stricter class than the code implies, never a looser one")
     p = sub.add_parser("unblock", parents=[common], help="lift a block, only on the owner's instruction")
     p.add_argument("--reason", required=True)
-    p.add_argument("--kind", choices=["restriction", "caption-mismatch"])
+    p.add_argument("--kind", choices=["restriction", "unknown", "auth", "caption-mismatch"])
     sub.add_parser("status", parents=[common], help="session, blocks, pending item and counts")
     p = sub.add_parser("doctor", parents=[common], help="check the planner home, login ledger, lock and log")
     p.add_argument("--migrate", action="store_true", help="copy Meta history from this manifest's log into the ledger")
@@ -96,8 +99,8 @@ def _merge(state, login, manifest_path):
         state.pending = own = login.pending
     state.session = login.session
     state.meta_uploads = login.meta_uploads
-    state.blocks = ([b for b in state.blocks if b["kind"] != "restriction"]
-                    + [b for b in login.blocks if b["kind"] == "restriction"])
+    state.blocks = ([b for b in state.blocks if b["kind"] not in store.LOGIN_BLOCKS]
+                    + [b for b in login.blocks if b["kind"] in store.LOGIN_BLOCKS])
     if login.pending and not (own and own["item"] == login.pending["item"] and own.get("op") == login.pending.get("op")):
         state.login_pending = login.pending
     state.unknown_safety = state.unknown_safety + login.unknown_safety
@@ -292,7 +295,7 @@ def _record(ctx):
     a = ctx.args
     entry = gate.record(ctx.manifest, ctx.state, a.item, a.result, ctx.clock.now(), readback=_readback(a),
                         platform_id=a.platform_id, code=a.error_code, message=a.message, owner_approved=a.owner_approved,
-                        op=a.op)
+                        op=a.op, error_class=a.error_class, outcome=a.outcome)
     written = ctx.write(entry)
     if not a.apply:
         return 0

@@ -238,12 +238,25 @@ class StoreTests(unittest.TestCase):
         self.run_cli(m, "doctor", "--migrate", "--apply")
         self.assertIn("restriction on z", self.run_cli(m, "status")[1])
 
+    def test_an_old_error_keeps_its_old_meaning_after_the_upgrade(self):
+        m = self.make("m", [item("a", caption="A", scheduled="2026-12-20T19:00")])
+        (m.parent / "planner-log.jsonl").write_text("".join(json.dumps(e) + "\n" for e in [
+            {"ts": "2026-12-14T08:00:00+01:00", "cmd": "session-start", "id": "s1"},
+            {"ts": "2026-12-14T08:01:00+01:00", "cmd": "next", "item": "a", "platform": "instagram"},
+            {"ts": "2026-12-14T08:03:00+01:00", "cmd": "record", "item": "a", "platform": "instagram",
+             "result": "error", "code": "500"},
+        ]), encoding="utf-8")
+        self.clock.current = self.clock.current.replace(hour=10)
+        self.run_cli(m, "doctor", "--migrate", "--apply")
+        status = json.loads(self.run_cli(m, "status", "--json")[1])
+        self.assertEqual((status["blocks"], status["meta_uploads_24h"]), ([], 1))
+
     def test_a_newer_schema_refuses_writes(self):
         m = self.make("m", [item("a")])
         self.run_cli(m, "session", "start", "--apply", "--new-log")
         log = m.parent / "planner-log.jsonl"
         with log.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"ts": "2026-12-14T10:00:01+01:00", "cmd": "audit", "schema": 3}) + "\n")
+            fh.write(json.dumps({"ts": "2026-12-14T10:00:01+01:00", "cmd": "audit", "schema": store.SCHEMA + 1}) + "\n")
         code, _, err = self.run_cli(m, "next", "--apply")
         self.assertEqual(code, 2)
         self.assertIn("newer planner", err)
