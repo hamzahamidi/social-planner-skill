@@ -5,7 +5,7 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import __version__, gate, pacing, render, store, variety
+from . import __version__, gate, pacing, render, store, variety, weekly
 from .audit import _failed_item, evidence, run_audit
 from .drafts import run_drafts
 from .log import SCHEMA, LogError, TornTail, append, log_path, read_log, stamp
@@ -57,6 +57,8 @@ def build_parser():
                        ("drafts", "list drafts that can be deleted, with their replacement")):
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
+    p = sub.add_parser("weekly", parents=[common], help="which Meta Weekly plan targets fit under the rules")
+    p.add_argument("weekly_file", help="observed weekly plan JSON")
     p = sub.add_parser("retry", parents=[common], help="put an absent, failed or gone item back, on the owner's word")
     p.add_argument("item")
     p.add_argument("--reason", required=True)
@@ -494,6 +496,27 @@ def _migrate(ctx, now):
     return 0
 
 
+def _weekly(ctx):
+    try:
+        plan = weekly.load(ctx.args.weekly_file)
+    except ValueError as exc:
+        raise gate.Refusal(f"{ctx.args.weekly_file}: {exc}")
+    results = weekly.fit(plan, ctx.manifest, ctx.state, ctx.clock.now())
+    lines = [f"Weekly plan ends {plan.ends_at.astimezone(ctx.manifest.timezone):%Y-%m-%d %H:%M}"]
+    for r in results:
+        t = r.task
+        if r.status == "skipped":
+            lines.append(f"{t.platform} {t.kind}: skipped, it costs money")
+        else:
+            lines.append(f"{t.platform} {t.kind}: {t.done} of {t.target} done, {r.scheduled} scheduled, gap {r.gap}, "
+                         f"fits {r.fits} ({r.status})")
+    data = {"ends_at": iso(plan.ends_at), "tasks": [
+        {"platform": r.task.platform, "kind": r.task.kind, "target": r.task.target, "done": r.task.done,
+         "scheduled": r.scheduled, "gap": r.gap, "fits": r.fits, "status": r.status} for r in results]}
+    ctx.emit("\n".join(lines), data)
+    return 0 if all(r.status in ("done", "reachable", "skipped") for r in results) else 1
+
+
 def _retry(ctx):
     entry = gate.retry(ctx.manifest, ctx.state, ctx.args.item, ctx.args.reason)
     written = ctx.write(entry)
@@ -570,7 +593,7 @@ def _log(ctx):
 COMMANDS = {
     "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log, "doctor": _doctor,
-    "reconcile": _reconcile, "retry": _retry,
+    "reconcile": _reconcile, "retry": _retry, "weekly": _weekly,
 }
 STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}
