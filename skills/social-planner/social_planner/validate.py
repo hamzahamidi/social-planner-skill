@@ -4,6 +4,7 @@ from typing import Optional
 
 from . import variety
 from .media import MediaError, sha256
+from .timeutil import local_time_problem
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,9 @@ def validate(manifest, state, now: datetime, probe) -> list:
 
     hashes = {}
     for it in manifest.items:
+        problem = local_time_problem(it.scheduled)
+        if problem:
+            add("error", it, f"scheduled {it.scheduled.replace(tzinfo=None).isoformat()} {problem}")
         if not it.caption.strip() and not it.is_story:
             add("error", it, "caption is empty")
         if it.link and not it.is_story and it.link not in it.caption:

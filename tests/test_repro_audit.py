@@ -268,13 +268,18 @@ class ObservationRepro(CliRepro):
         self.assertEqual(code, 0)
         self.assertIn("NEXT ig0", out)
 
-    def test_A13_validate_accepts_a_nonexistent_local_time(self):
-        """Expected after the fix: validate reports 02:30 on 28 March 2027, which Europe/Paris skips."""
-        self.manifest = write_manifest(self.dir, [{"id": "dst", "platform": "instagram", "kind": "post",
-                                                   "caption": "Hi", "scheduled": "2027-03-28T02:30"}])
-        code, out, _ = self.run_cli("validate", "--no-probe")
-        self.assertEqual(code, 0)
-        self.assertNotIn("02:30", out)
+    def test_A13_validate_rejects_nonexistent_and_repeated_local_times(self):
+        def check(scheduled):
+            self.manifest = write_manifest(self.dir, [{"id": "dst", "platform": "instagram", "kind": "post",
+                                                       "caption": "Hi", "scheduled": scheduled}])
+            return self.run_cli("validate", "--no-probe")
+        code, out, _ = check("2027-03-28T02:30")
+        self.assertEqual(code, 1)
+        self.assertIn("does not exist", out)
+        code, out, _ = check("2027-10-31T02:30")
+        self.assertEqual(code, 1)
+        self.assertIn("occurs twice", out)
+        self.assertEqual(check("2027-10-31T02:30+01:00")[0], 0)
 
 if __name__ == "__main__":
     unittest.main()
