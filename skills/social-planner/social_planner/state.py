@@ -11,7 +11,7 @@ class State:
     pending: Optional[dict] = None
     meta_uploads: list = field(default_factory=list)
     verified: dict = field(default_factory=dict)
-    uploaded: set = field(default_factory=set)
+    uploaded: dict = field(default_factory=dict)
     platform_ids: dict = field(default_factory=dict)
     blocks: list = field(default_factory=list)
     deleted_drafts: list = field(default_factory=list)
@@ -45,10 +45,14 @@ def _apply_record(state: State, entry: dict) -> None:
             "item": item,
         })
     if result == "uploaded":
-        state.uploaded.add(item)
+        state.uploaded.setdefault(item, set()).add(entry.get("platform_id") or "?")
     if result in ("uploaded", "caption-fixed") and entry.get("matched"):
         state.verified[item] = {"platform_id": entry.get("platform_id"), "ts": entry["ts"]}
         state.blocks = [b for b in state.blocks if not (b["kind"] == "caption-mismatch" and b.get("item") == item)]
+    if result == "draft-deleted" and item in state.uploaded:
+        state.uploaded[item].discard(entry.get("platform_id"))
+        if not state.uploaded[item]:
+            del state.uploaded[item]
     if result == "draft-deleted":
         state.deleted_drafts.append({"item": item, "platform_id": entry.get("platform_id"), "ts": entry["ts"]})
     if entry.get("block"):

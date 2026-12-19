@@ -182,6 +182,18 @@ class GateTests(unittest.TestCase):
         entry = self.record(self.next()["item"], result="error", code="temporarily-blocked")
         self.assertEqual(entry["block"]["kind"], "restriction")
 
+    def test_owner_deleting_a_mismatched_upload_lets_the_item_go_again(self):
+        self.start()
+        first = self.next()["item"]
+        self.record(first, readback="Something else", platform_id="P1")
+        self.record(first, result="draft-deleted", platform_id="OLD", owner_approved=True)
+        self.apply(gate.unblock(self.state, "owner deleted it", "caption-mismatch"))
+        self.clock.advance(120)
+        self.assertRefused(lambda: gate.next_item(self.manifest, self.state, self.clock.now(), item_id=first),
+                           "already uploaded as P1")
+        self.record(first, result="draft-deleted", platform_id="P1", owner_approved=True)
+        self.assertEqual(self.next()["item"], first)
+
     def test_past_items_are_skipped(self):
         self.clock.current = self.clock.current.replace(day=16, hour=20)
         self.start()

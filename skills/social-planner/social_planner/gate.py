@@ -90,7 +90,11 @@ def _named_item(manifest, state, now, platform, item_id, live_ok):
     if chosen.id in state.verified or chosen.id in live_ok:
         raise Refusal(f"{item_id} is already verified")
     if chosen.id in state.uploaded:
-        raise Refusal(f"{item_id} was already uploaded; fix its caption and record caption-fixed, never upload it again")
+        ids = ", ".join(sorted(state.uploaded[chosen.id]))
+        raise Refusal(
+            f"{item_id} was already uploaded as {ids}; never upload it again. Fix the caption and record "
+            "caption-fixed, or, once the owner has deleted that post, record draft-deleted with its platform id "
+            "and --owner-approved")
     if platform is not None and chosen.platform != platform:
         raise Refusal(f"{item_id} is on {chosen.platform}, not {platform}")
     if chosen.scheduled <= now:

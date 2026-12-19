@@ -8,7 +8,7 @@ Open a [private security advisory](https://github.com/hamzahamidi/social-planner
 
 - It holds no password, token or cookie, and makes no network call. The agent posts through its own browser or tools.
 - It never deletes a log entry. Problems in the log are reported with their line number.
-- It never lifts a block by itself. A block ends only through `unblock` with the owner's words.
+- It never lifts a block by itself. A restriction ends only through `unblock --kind restriction` with the owner's words. A caption mismatch also ends when a `caption-fixed` readback matches.
 
 ## What counts as a security bug
 

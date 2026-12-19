@@ -269,6 +269,8 @@ class ObservationRepro(CliRepro):
         self.assertIn("nothing left", out)
 
     def test_A12_an_audit_that_no_longer_sees_an_item_reopens_it(self):
+        """Still open until M2: a reading that misses a live post makes next reissue it. Expected after M2:
+        a post seen live stays live until a fresh reading of the full channel shows it gone."""
         self.run_cli("session", "start", "--apply", "--new-log")
         full = write_json(self.dir, "ig.json", reading("instagram", [
             seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(4)]))

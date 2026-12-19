@@ -51,7 +51,7 @@ The planner turns each of these into a check or a refusal.
 
 ## Install
 
-You need Python 3.10 or later, and `ffprobe` from [FFmpeg](https://ffmpeg.org/download.html) for `validate`. There are no Python packages to install.
+You need Python 3.10 or later, and `ffprobe` from [FFmpeg](https://ffmpeg.org/download.html) for `validate`. There are no Python packages to install, except on Windows, which ships without a time zone database: run `python -m pip install tzdata` once.
 
 **Claude Code**, as a plugin from this repository:
 
