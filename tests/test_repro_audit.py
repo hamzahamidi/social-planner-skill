@@ -207,16 +207,17 @@ class GateRepro(unittest.TestCase):
         self.apply({"cmd": "audit", "caption_ok_items": [], "live_matches": {}, "summary": {"missing": 1}})
         self.assertIn("ig0", self.state.verified)
 
-    def test_A14_unblock_without_kind_also_lifts_a_restriction(self):
-        """Expected after the fix: unblock names the block it lifts; a restriction needs its own unblock."""
+    def test_A14_unblock_must_name_a_restriction(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         self.record(first["item"], "error", code="1390008")
         self.apply({"cmd": "record", "item": "ig1", "platform": "instagram", "result": "uploaded", "matched": False,
                     "block": {"kind": "caption-mismatch", "item": "ig1"}})
         self.assertEqual({b["kind"] for b in self.state.blocks}, {"restriction", "caption-mismatch"})
-        self.apply(gate.unblock(self.state, "owner fixed the caption"))
-        self.assertEqual(self.state.blocks, [])
+        with self.assertRaises(Refusal):
+            gate.unblock(self.state, "owner fixed the caption")
+        self.apply(gate.unblock(self.state, "owner fixed the caption", "caption-mismatch"))
+        self.assertEqual([b["kind"] for b in self.state.blocks], ["restriction"])
 
     def test_A15_an_error_that_uploaded_nothing_takes_a_24h_slot(self):
         """Expected after the fix: a refusal by the composer (such as the Facebook link limit) is not an upload."""

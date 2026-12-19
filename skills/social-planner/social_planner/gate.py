@@ -152,6 +152,11 @@ def unblock(state, reason, kind=None) -> dict:
         raise Refusal("no active block")
     if not reason or not reason.strip():
         raise Refusal("a reason is required: quote the owner's instruction")
+    kinds = sorted({b["kind"] for b in state.blocks})
+    if kind is None and ("restriction" in kinds or len(kinds) > 1):
+        raise Refusal(f"name the block to lift with --kind: active blocks are {', '.join(kinds)}")
+    if kind is not None and kind not in kinds:
+        raise Refusal(f"no {kind} block is active; active blocks are {', '.join(kinds)}")
     entry = {"cmd": "unblock", "reason": reason.strip()}
     if kind:
         entry["kind"] = kind

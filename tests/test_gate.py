@@ -166,7 +166,15 @@ class GateTests(unittest.TestCase):
         self.start()
         self.record(self.next()["item"], result="error", code="368")
         self.assertRefused(lambda: gate.unblock(self.state, " ", None), "reason")
-        self.apply(gate.unblock(self.state, "owner cleared it on 14 Dec", None))
+        self.assertRefused(lambda: gate.unblock(self.state, "owner cleared it on 14 Dec", None), "--kind")
+        self.assertRefused(lambda: gate.unblock(self.state, "owner", "caption-mismatch"), "no caption-mismatch")
+        self.apply(gate.unblock(self.state, "owner cleared it on 14 Dec", "restriction"))
+        self.assertEqual(self.state.blocks, [])
+
+    def test_unblock_without_kind_lifts_a_lone_caption_mismatch(self):
+        self.start()
+        self.record(self.next()["item"], readback="Something else")
+        self.apply(gate.unblock(self.state, "owner accepts", None))
         self.assertEqual(self.state.blocks, [])
 
     def test_past_items_are_skipped(self):
