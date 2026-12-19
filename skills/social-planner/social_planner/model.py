@@ -4,17 +4,13 @@ from pathlib import Path
 from typing import Optional
 from zoneinfo import ZoneInfo
 
+from . import requirements
+
 PLATFORMS = ("youtube", "facebook", "instagram", "x")
 META_PLATFORMS = ("facebook", "instagram")
 KINDS = ("short", "reel", "video", "post", "story")
 
-DEFAULT_DURATION_LIMITS = {
-    "youtube": {"short": 180},
-    "instagram": {"reel": 180},
-    "facebook": {"reel": 90, "story": 120},
-    "x": {"video": 140},
-    "*": {"story": 60},
-}
+DEFAULT_DURATION_LIMITS = requirements.duration_defaults()
 
 DEFAULT_TOPIC_SHARE = {"share": None, "days": 14, "min_posts": 4}
 
@@ -33,6 +29,7 @@ class Rules:
     max_consecutive_per_topic: Optional[int] = None
     max_posts_per_day: dict = field(default_factory=dict)
     max_topic_share: Optional[dict] = None
+    link_quota: dict = field(default_factory=dict)
     duration_limits: dict = field(default_factory=lambda: {k: dict(v) for k, v in DEFAULT_DURATION_LIMITS.items()})
 
     @property
@@ -66,6 +63,10 @@ class Item:
     @property
     def is_story(self) -> bool:
         return self.kind == "story"
+
+    @property
+    def counts_as_link_post(self) -> bool:
+        return bool(self.link) and not self.is_story
 
     @property
     def is_meta(self) -> bool:

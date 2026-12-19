@@ -1,7 +1,7 @@
 import math
 from datetime import timedelta
 
-from . import errors
+from . import errors, requirements
 from .captions import compare, looks_truncated
 from .lifecycle import NEXT_STEP, fingerprint, issuable, item_state
 from .state import last_upload
@@ -77,6 +77,20 @@ def _check_meta(state, rules, now):
         raise Refusal(f"24 h cap of {rules.meta_uploads_per_24h} Meta uploads reached")
 
 
+def _check_link_quota(manifest, state, item, now):
+    quota = (manifest.rules.link_quota or {}).get(item.platform)
+    if not item.counts_as_link_post or quota is None:
+        return
+    month = now.astimezone(manifest.timezone).strftime("%Y-%m")
+    used = sum(1 for u in state.meta_uploads if u.get("link") and u.get("platform") == item.platform
+               and u["ts"].astimezone(manifest.timezone).strftime("%Y-%m") == month)
+    if used >= quota:
+        entry = requirements.find("link_quota", item.platform)
+        cite = f" ({entry.cite()})" if entry else ""
+        raise Refusal(f"{item.platform} link quota of {quota} for {month} reached{cite}; plan this post without "
+                      "a link or wait for next month")
+
+
 def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
     if state.pending:
         raise Refusal(f"item {state.pending['item']} is still pending; record it first")
@@ -99,6 +113,7 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
             raise Refusal(f"the Meta login is reserved for {other['item']} from {other.get('manifest')}; "
                           "that upload must be recorded first")
         _check_meta(state, manifest.rules, now)
+        _check_link_quota(manifest, state, chosen, now)
     return {"cmd": "next", "item": chosen.id, "platform": chosen.platform, "fp": fingerprint(chosen)}
 
 
@@ -145,6 +160,8 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
     except KeyError:
         raise Refusal(f"unknown item {item_id}")
     entry = {"cmd": "record", "item": item.id, "platform": item.platform, "result": result, "fp": fingerprint(item)}
+    if item.counts_as_link_post:
+        entry["link"] = True
     if platform_id:
         entry["platform_id"] = platform_id
     if result in ("uploaded", "error") and (not state.pending or state.pending["item"] != item.id):

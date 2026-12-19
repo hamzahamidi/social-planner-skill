@@ -1,0 +1,102 @@
+{
+ "entries": [
+  {
+   "id": "facebook.reel.duration_api",
+   "platform": "facebook",
+   "kind": "reel",
+   "path": "api",
+   "rule": "3 to 90 s; 60 s when also published as a Page story",
+   "value": 90,
+   "unit": "s",
+   "label": "official",
+   "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": true,
+   "check": "duration_limit"
+  },
+  {
+   "id": "facebook.reel.video_api",
+   "platform": "facebook",
+   "kind": "reel",
+   "path": "api",
+   "rule": "MP4 recommended, 9:16, min 540x960, 24 to 60 fps, H.264 or H.265, closed GOP 2 to 5 s",
+   "value": {
+    "codecs": [
+     "h264",
+     "hevc"
+    ],
+    "fps": [
+     24,
+     60
+    ]
+   },
+   "unit": null,
+   "label": "official",
+   "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false,
+   "check": "video_format"
+  },
+  {
+   "id": "facebook.reel.audio_api",
+   "platform": "facebook",
+   "kind": "reel",
+   "path": "api",
+   "rule": "AAC LC stereo 48 kHz, 128 kbps or more",
+   "value": null,
+   "unit": null,
+   "label": "official",
+   "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  },
+  {
+   "id": "facebook.reel.api_24h",
+   "platform": "facebook",
+   "kind": null,
+   "path": "api",
+   "rule": "30 Reels per Page in 24 h",
+   "value": 30,
+   "unit": "reels",
+   "label": "official",
+   "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  },
+  {
+   "id": "facebook.link_posts_month",
+   "platform": "facebook",
+   "kind": null,
+   "path": "web",
+   "rule": "8 link posts a month on one Page through Business Suite",
+   "value": 8,
+   "unit": "posts",
+   "label": "observed",
+   "source": "docs/platform-notes.md: field report, December 2026",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": true,
+   "check": "link_quota",
+   "conditions": "1 Page, December 2026"
+  },
+  {
+   "id": "facebook.story.clip_max",
+   "platform": "facebook",
+   "kind": "story",
+   "path": "web",
+   "rule": "duration_s <= 120",
+   "value": 120,
+   "unit": "s",
+   "label": "unverified",
+   "source": "docs/platform-notes.md (secondary source)",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": true,
+   "check": "duration_limit"
+  }
+ ]
+}

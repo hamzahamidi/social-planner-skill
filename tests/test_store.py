@@ -119,6 +119,19 @@ class StoreTests(unittest.TestCase):
         self.assertIn("session cap of 2", out)
         self.assertIn("Meta uploads in the last 24 h: 2", self.run_cli(b, "status")[1])
 
+    def test_link_posts_count_across_manifests_on_one_login(self):
+        a = self.make("a", [item("a0", platform="facebook", caption="A0 https://example.org/a",
+                                 link="https://example.org/a", scheduled="2026-12-20T19:00")])
+        b = self.make("b", [item("b0", platform="facebook", caption="B0 https://example.org/b",
+                                 link="https://example.org/b", scheduled="2026-12-21T19:00")],
+                      link_quota={"facebook": 1})
+        self.run_cli(a, "session", "start", "--apply", "--new-log")
+        self.upload(a, "a0", "A0 https://example.org/a")
+        self.clock.advance(120)
+        code, out, _ = self.run_cli(b, "next", "--apply", "--new-log")
+        self.assertEqual(code, 1)
+        self.assertIn("facebook link quota of 1", out)
+
     def test_a_reservation_holds_the_login_for_every_manifest(self):
         a = self.make("a", [item("a0", caption="A0")])
         b = self.make("b", [item("b0", caption="B0")])

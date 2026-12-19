@@ -55,6 +55,8 @@ def _apply_record(state: State, entry: dict) -> None:
             "ts": _ts(entry),
             "session": entry["session"] if "session" in entry else (state.session["id"] if state.session else None),
             "item": item,
+            "platform": entry.get("platform"),
+            "link": bool(entry.get("link")),
         })
     if result == "uploaded":
         state.uploaded.setdefault(item, set()).add(entry.get("platform_id") or "?")
@@ -154,7 +156,8 @@ def _apply_reconcile(state: State, entry: dict) -> None:
             not state.pending.get("op") or not entry.get("op") or entry["op"] == state.pending["op"]):
         state.pending = None
     if entry.get("counts") and entry.get("platform") in META_PLATFORMS:
-        state.meta_uploads.append({"ts": _ts(entry), "session": entry.get("session"), "item": item})
+        state.meta_uploads.append({"ts": _ts(entry), "session": entry.get("session"), "item": item,
+                                   "platform": entry.get("platform"), "link": bool(entry.get("link"))})
     if entry.get("platform_id"):
         state.platform_ids.setdefault(item, [])
         if entry["platform_id"] not in state.platform_ids[item]:

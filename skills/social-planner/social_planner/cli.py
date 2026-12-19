@@ -5,13 +5,13 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import __version__, gate, render, store, variety
+from . import __version__, gate, render, requirements, store, variety
 from .audit import _failed_item, evidence, run_audit
 from .drafts import run_drafts
 from .log import SCHEMA, LogError, TornTail, append, log_path, read_log, stamp
 from .manifest import ManifestError, load_manifest
 from .match import match
-from .media import MediaError, Probe, ffprobe
+from .media import UNPROBED, MediaError, Probe, ffprobe
 from .observed import ObservedError, load_reading, reading_problems
 from .lifecycle import ATTENTION, DONE, NEXT_STEP, fingerprint, item_state
 from .state import replay
@@ -57,6 +57,8 @@ def build_parser():
                        ("drafts", "list drafts that can be deleted, with their replacement")):
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
+    p = sub.add_parser("requirements", parents=[common], help="list the platform requirements registry")
+    p.add_argument("--markdown", action="store_true", help="print the registry as a Markdown table")
     p = sub.add_parser("retry", parents=[common], help="put an absent, failed or gone item back, on the owner's word")
     p.add_argument("item")
     p.add_argument("--reason", required=True)
@@ -200,7 +202,7 @@ class Context:
 
 
 def _unprobed(path):
-    return Probe(duration_s=1.0, size_bytes=1, video_codec="unchecked", width=None, height=None)
+    return Probe(duration_s=1.0, size_bytes=1, video_codec=UNPROBED, width=None, height=None)
 
 
 def _validate(ctx):
@@ -485,6 +487,16 @@ def _migrate(ctx, now):
     return 0
 
 
+def _requirements(ctx):
+    entries = requirements.registry()
+    if ctx.args.markdown:
+        print(requirements.markdown(entries))
+        return 0
+    ctx.emit("\n".join(f"{e.id}: {e.rule} ({e.label}, {e.path} path, read {e.verified})" for e in entries),
+             [dict(vars(e), verified=str(e.verified)) for e in entries])
+    return 0
+
+
 def _retry(ctx):
     entry = gate.retry(ctx.manifest, ctx.state, ctx.args.item, ctx.args.reason)
     written = ctx.write(entry)
@@ -535,7 +547,7 @@ def _reconcile(ctx):
         if outcome is None:
             lines.append(f"{it.id}: not settled; read the platform again with every status shown")
             continue
-        entry = {"cmd": "reconcile", "item": it.id, "platform": it.platform, "outcome": outcome,
+        entry = {"cmd": "reconcile", "item": it.id, "platform": it.platform, "outcome": outcome, "link": it.counts_as_link_post,
                  "counts": ctx.state.items[it.id]["state"] == "reserved",
                  "read_at": iso(max(r.read_at for r in fresh)), "fp": fingerprint(it)}
         if seen is not None and seen.platform_id:
@@ -561,7 +573,7 @@ def _log(ctx):
 COMMANDS = {
     "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log, "doctor": _doctor,
-    "reconcile": _reconcile, "retry": _retry,
+    "reconcile": _reconcile, "retry": _retry, "requirements": _requirements,
 }
 STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}

@@ -1,0 +1,74 @@
+{
+ "entries": [
+  {
+   "id": "buffer.api.free_15min",
+   "platform": "buffer",
+   "kind": null,
+   "path": "buffer",
+   "rule": "150 requests in 15 minutes",
+   "value": 150,
+   "unit": "requests",
+   "label": "provider",
+   "source": "https://developers.buffer.com/guides/api-limits.html",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  },
+  {
+   "id": "buffer.api.free_24h",
+   "platform": "buffer",
+   "kind": null,
+   "path": "buffer",
+   "rule": "600 requests in 24 h",
+   "value": 600,
+   "unit": "requests",
+   "label": "provider",
+   "source": "https://developers.buffer.com/guides/api-limits.html",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  },
+  {
+   "id": "buffer.free.queued_per_channel",
+   "platform": "buffer",
+   "kind": null,
+   "path": "buffer",
+   "rule": "10 queued posts per channel",
+   "value": 10,
+   "unit": "posts",
+   "label": "provider",
+   "source": "https://buffer.com/pricing",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  },
+  {
+   "id": "postiz.api.creates_hour",
+   "platform": "postiz",
+   "kind": null,
+   "path": "postiz",
+   "rule": "90 creates an hour",
+   "value": 90,
+   "unit": "posts",
+   "label": "provider",
+   "source": "https://docs.postiz.com/cloud/limits.md",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  },
+  {
+   "id": "metricool.free.posts_month",
+   "platform": "metricool",
+   "kind": null,
+   "path": "metricool",
+   "rule": "20 posts a month on the free plan",
+   "value": 20,
+   "unit": "posts",
+   "label": "provider",
+   "source": "https://metricool.com/pricing/",
+   "verified": "2026-12-19",
+   "severity": "warning",
+   "configurable": false
+  }
+ ]
+}
