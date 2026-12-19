@@ -25,6 +25,37 @@ class ManifestTests(unittest.TestCase):
                 load_manifest(path)
         self.assertIn("pip install tzdata", "\n".join(caught.exception.problems))
 
+    def test_volume_rule_defaults(self):
+        rules = load_manifest(write_manifest(self.dir, [item("a")])).rules
+        self.assertEqual((rules.meta_uploads_per_24h, rules.meta_ramp_step, rules.meta_ramp_days,
+                          rules.meta_uploads_ceiling_24h, rules.meta_uploads_per_platform_24h, rules.quiet_hours),
+                         (10, 2, 7, 14, 7, {"start": "00:00", "end": "07:00"}))
+
+    def test_ceiling_above_14_needs_reason(self):
+        with self.assertRaises(ManifestError) as caught:
+            load_manifest(write_manifest(self.dir, [item("a")], meta_uploads_ceiling_24h=16))
+        self.assertIn("meta_ceiling_reason", "\n".join(caught.exception.problems))
+        rules = {"meta_uploads_ceiling_24h": 16, "meta_ceiling_reason": "owner: try 16"}
+        self.assertEqual(load_manifest(write_manifest(self.dir, [item("a")], **rules)).rules
+                         .meta_uploads_ceiling_24h, 16)
+
+    def test_ceiling_below_start_rejected(self):
+        with self.assertRaises(ManifestError):
+            load_manifest(write_manifest(self.dir, [item("a")], meta_uploads_ceiling_24h=8))
+
+    def test_an_old_cap_above_14_says_which_keys_to_add(self):
+        with self.assertRaises(ManifestError) as caught:
+            load_manifest(write_manifest(self.dir, [item("a")], meta_uploads_per_24h=20))
+        text = "\n".join(caught.exception.problems)
+        self.assertIn("set meta_uploads_ceiling_24h to at least 20", text)
+        self.assertIn("meta_ceiling_reason", text)
+
+    def test_quiet_hours_format(self):
+        with self.assertRaises(ManifestError):
+            load_manifest(write_manifest(self.dir, [item("a")], quiet_hours={"start": "7am", "end": "07:00"}))
+        self.assertIsNone(load_manifest(write_manifest(self.dir, [item("a")], quiet_hours=None))
+                          .rules.quiet_hours)
+
     def test_loads_minimal_manifest(self):
         m = load_manifest(write_manifest(self.dir, [item("a")]))
         self.assertEqual(len(m.items), 1)

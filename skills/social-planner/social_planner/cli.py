@@ -5,7 +5,7 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import __version__, gate, render, store, variety
+from . import __version__, gate, pacing, render, store, variety, weekly
 from .audit import _failed_item, evidence, run_audit
 from .drafts import run_drafts
 from .log import SCHEMA, LogError, TornTail, append, log_path, read_log, stamp
@@ -57,6 +57,8 @@ def build_parser():
                        ("drafts", "list drafts that can be deleted, with their replacement")):
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
+    p = sub.add_parser("weekly", parents=[common], help="which Meta Weekly plan targets fit under the rules")
+    p.add_argument("weekly_file", help="observed weekly plan JSON")
     p = sub.add_parser("retry", parents=[common], help="put an absent, failed or gone item back, on the owner's word")
     p.add_argument("item")
     p.add_argument("--reason", required=True)
@@ -110,6 +112,7 @@ def _merge(state, login, manifest_path):
         state.pending = own = login.pending
     state.session = login.session
     state.meta_uploads = login.meta_uploads
+    state.meta_errors = login.meta_errors
     state.blocks = ([b for b in state.blocks if b["kind"] not in store.LOGIN_BLOCKS]
                     + [b for b in login.blocks if b["kind"] in store.LOGIN_BLOCKS])
     if login.pending and not (own and own["item"] == login.pending["item"] and own.get("op") == login.pending.get("op")):
@@ -336,6 +339,7 @@ def _status(ctx):
     s = ctx.state
     now = ctx.clock.now()
     lease = s.pending.get("lease_until") if s.pending else None
+    current = pacing.ramp(s, ctx.manifest.rules, now)
     other = s.login_pending
     data = {
         "login": ctx.manifest.meta_login,
@@ -347,11 +351,14 @@ def _status(ctx):
         "session": s.session["id"] if s.session else None,
         "session_meta_uploads": len(s.session_meta_uploads()),
         "meta_uploads_24h": sum(1 for u in s.meta_uploads if (now - u["ts"]).total_seconds() < 86400),
+        "meta_cap_24h": current.cap,
+        "clean_days": current.clean_days,
+        "next_step": iso(current.next_step) if current.next_step else None,
         "pending": s.pending["item"] if s.pending else None,
         "blocks": [{k: v for k, v in b.items()} for b in s.blocks],
         "planned": len(ctx.manifest.items),
         "states": {it.id: item_state(s, it.id, fingerprint(it)) for it in ctx.manifest.items},
-        "next_meta_upload": _next_meta_time(s, ctx.manifest.rules, now),
+        "next_meta_upload": _next_meta_time(ctx, now),
     }
     data["verified"] = sorted(i for i, st in data["states"].items() if st in DONE)
     counts = {}
@@ -362,7 +369,11 @@ def _status(ctx):
     data["attention"] = [{"item": i, "state": st, "next_step": NEXT_STEP[st]} for i, st in attention]
     text = "\n".join([
         f"Session: {data['session'] or 'none'} ({data['session_meta_uploads']} Meta uploads in it)",
-        f"Meta uploads in the last 24 h: {data['meta_uploads_24h']} of {ctx.manifest.rules.meta_uploads_per_24h}",
+        f"Meta uploads in the last 24 h: {data['meta_uploads_24h']} of {current.cap} ("
+        + (f"{current.clean_days} clean days with uploads, " if current.baseline else "")
+        + ("at the ceiling)" if current.cap >= ctx.manifest.rules.meta_uploads_ceiling_24h else
+           f"next step at the earliest {current.next_step.astimezone(ctx.manifest.timezone):%Y-%m-%d})" if current.next_step else
+           "the ramp starts with the first Meta upload)"),
         f"Login: {data['login']} (ledger {data['ledger']})",
         f"Pending: {data['pending'] or 'none'}" + (f" (--op {data['op']}, reserved until {lease})" if data["op"] else ""),
         *(["Reservation expired: look at the platform before recording; it still counts until recorded."]
@@ -378,14 +389,12 @@ def _status(ctx):
     return 1 if s.blocks or attention else 0
 
 
-def _next_meta_time(state, rules, now):
-    if not state.meta_uploads:
+def _next_meta_time(ctx, now):
+    if not ctx.state.meta_uploads and not ctx.state.blocks:
         return None
-    times = sorted(u["ts"] for u in state.meta_uploads)
-    allowed = times[-1] + timedelta(seconds=rules.meta_gap_seconds)
-    recent = [t for t in times if t > now - timedelta(hours=24)]
-    if len(recent) >= rules.meta_uploads_per_24h:
-        allowed = max(allowed, recent[len(recent) - rules.meta_uploads_per_24h] + timedelta(hours=24))
+    allowed = weekly.next_allowed(ctx.state, ctx.manifest.rules, ctx.manifest.timezone, now)
+    if allowed is None:
+        return "not within 8 days: a block or the rules leave no slot"
     return iso(allowed) if allowed > now else None
 
 
@@ -485,6 +494,27 @@ def _migrate(ctx, now):
     return 0
 
 
+def _weekly(ctx):
+    try:
+        plan = weekly.load(ctx.args.weekly_file)
+    except ValueError as exc:
+        raise gate.Refusal(f"{ctx.args.weekly_file}: {exc}")
+    results = weekly.fit(plan, ctx.manifest, ctx.state, ctx.clock.now())
+    lines = [f"Weekly plan ends {plan.ends_at.astimezone(ctx.manifest.timezone):%Y-%m-%d %H:%M}"]
+    for r in results:
+        t = r.task
+        if r.status == "skipped":
+            lines.append(f"{t.platform} {t.kind}: skipped, it costs money")
+        else:
+            lines.append(f"{t.platform} {t.kind}: {t.done} of {t.target} done, {r.scheduled} scheduled, gap {r.gap}, "
+                         f"fits {r.fits} ({r.status})")
+    data = {"ends_at": iso(plan.ends_at), "tasks": [
+        {"platform": r.task.platform, "kind": r.task.kind, "target": r.task.target, "done": r.task.done,
+         "scheduled": r.scheduled, "gap": r.gap, "fits": r.fits, "status": r.status} for r in results]}
+    ctx.emit("\n".join(lines), data)
+    return 0 if all(r.status in ("done", "reachable", "skipped") for r in results) else 1
+
+
 def _retry(ctx):
     entry = gate.retry(ctx.manifest, ctx.state, ctx.args.item, ctx.args.reason)
     written = ctx.write(entry)
@@ -561,7 +591,7 @@ def _log(ctx):
 COMMANDS = {
     "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log, "doctor": _doctor,
-    "reconcile": _reconcile, "retry": _retry,
+    "reconcile": _reconcile, "retry": _retry, "weekly": _weekly,
 }
 STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}

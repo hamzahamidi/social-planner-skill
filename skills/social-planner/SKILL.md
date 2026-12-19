@@ -63,10 +63,17 @@ An empty day is not a reason to post whatever is left over. If one topic has no 
    4. Open the saved post and read the caption back in full.
    5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --op <op> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --op <op> --apply` instead. Copy the page's message into `--message`: the planner classifies the error from the code and the message. An error it cannot classify blocks the Meta login. Pass `--outcome none` only when you can see that nothing was saved, such as the composer still open with Schedule disabled, and say so in `--message`. A composer refusal with `--outcome none` takes no slot. `--class` can only make an error stricter.
    6. Repeat from step 2 until `next` refuses. `next` hands out the earliest pending item. When the owner names the posts to do first, pass `--item ID` for each: the pacing rules and blocks still apply. Then run `session end --apply` and report.
-5. **Stories.** Run `stories`. Plan one or two a week. A Story with a link sticker is posted by hand, because the Instagram API cannot add link stickers. Tell the owner which ones those are.
+5. **Stories.** Run `stories`. Run `weekly` each Monday after reading the Weekly plan card, and plan Stories to fill the reachable gaps. A Story with a link sticker is posted by hand, because the Instagram API cannot add link stickers. Tell the owner which ones those are.
 6. **Status.** At any time, `status` shows the session, the blocks, the pending item, a count per item state, when the next Meta upload is allowed, and each item that needs attention with the step that resolves it.
 
-Meta defaults: 3 uploads per session, 120 s apart, 10 per rolling 24 h across all sessions, and 60 minutes between sessions. Error records count toward these limits, except a composer refusal the error table knows (Facebook's monthly link limit) recorded with `--outcome none`: no upload happened, so it takes no slot, no 120 s gap and no session place. Sessions never end on their own: run `session end --apply` when you stop.
+Meta defaults:
+
+- 3 uploads per session, 120 s apart, and 60 minutes between sessions.
+- A rolling 24 h cap that starts at 10 and rises by 2 after every 7 days without a Meta error record, up to 14. Any Meta error record, whatever its code, sets it back to 10.
+- At most 7 of those on Facebook and 7 on Instagram, and none in quiet hours (00:00 to 07:00 manifest time).
+- A ceiling above 14 needs the owner's words in `meta_ceiling_reason`. Never raise it on your own.
+- Error records count toward these limits. The one exception is a composer refusal the error table knows (Facebook's monthly link limit) recorded with `--outcome none`: no upload happened, so it takes no slot, no 120 s gap and no session place.
+- Sessions never end on their own: run `session end --apply` when you stop.
 
 These limits belong to the Meta login, not to the manifest. Every manifest whose accounts name the same login (or name none, and share `meta-default`) shares one session, one reservation, one 24 h count and one restriction. A reservation does not expire: after 30 minutes `status` says to look at the platform before recording, and the item still counts until it is recorded.
 
@@ -88,6 +95,7 @@ unblock --reason "owner's words" [--kind restriction|unknown|auth|caption-mismat
 status
 reconcile OBSERVED.json... [--apply]
 retry ID --reason "owner's words" --apply
+weekly WEEKLY.json
 log [--tail N]
 doctor [--migrate | --repair | --break-lock --reason "owner's words"] [--apply]
 ```

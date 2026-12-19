@@ -80,6 +80,21 @@ class EvidenceTests(unittest.TestCase):
         render.unlink()
         self.assertEqual(self.states()["ig0"], "submitted_ok")
 
+    def test_status_waits_for_the_session_break_after_a_full_session(self):
+        for n in range(3):
+            self.upload(f"ig{n}", f"Caption {n}", str(n))
+        self.run_cli("session", "end", "--apply")
+        status = json.loads(self.run_cli("status", "--json")[1])
+        self.assertEqual(status["next_meta_upload"], "2026-12-14T11:04:00+01:00")
+
+    def test_status_shows_ramp(self):
+        self.upload("ig0", "Caption 0", "111")
+        self.clock.advance(8 * 86400)
+        status = json.loads(self.run_cli("status", "--json")[1])
+        self.assertEqual((status["meta_cap_24h"], status["clean_days"]), (10, 1))
+        self.assertIn("of 10 (1 clean days with uploads, next step at the earliest 2026-12-28)",
+                      self.run_cli("status")[1])
+
     def test_a_published_row_moves_the_item_to_published_seen(self):
         self.upload("ig0", "Caption 0", "111")
         self.audit([seen("2026-12-15T19:00", "Caption 0", status="published", platform_id="111")])

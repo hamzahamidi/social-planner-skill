@@ -94,6 +94,51 @@ class GateTests(unittest.TestCase):
         self.clock.advance(1)
         self.assertEqual(self.next()["item"], "ig1")
 
+    def use(self, items, **rules):
+        self.manifest = load_manifest(write_manifest(self.dir, items, **rules))
+
+    def test_platform_cap(self):
+        self.use([item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"I{n}") for n in range(3)]
+                 + [item("fb0", platform="facebook", scheduled="2026-12-25T19:00", caption="F")],
+                 meta_uploads_per_platform_24h=2)
+        self.start()
+        self.upload_one()
+        self.upload_one()
+        self.assertRefused(lambda: self.next(item_id="ig2"), "instagram cap of 2")
+        self.assertEqual(self.next(item_id="fb0")["item"], "fb0")
+
+    def test_quiet_hours_refuse_meta_only(self):
+        self.clock = FakeClock("2026-12-14T02:00:00+01:00")
+        self.start()
+        self.assertRefused(self.next, "quiet hours until 07:00")
+        self.assertEqual(self.next(platform="youtube")["item"], "yt")
+
+    def test_cap_uses_ramp(self):
+        items = [item(f"{p}{n}", platform=p, scheduled=f"2026-12-{24 + n // 3}T19:{10 + n:02d}", caption=f"{p}{n}")
+                 for p in ("instagram", "facebook") for n in range(8)]
+        items += [item(f"warm{n}", scheduled=f"2026-12-{14 + n}T19:00", caption=f"warm{n}") for n in range(7)]
+        self.use(items)
+        for n in range(7):
+            self.start()
+            self.record(self.next(item_id=f"warm{n}")["item"])
+            self.end()
+            self.clock.advance(86400)
+        done = 0
+        refusal = None
+        while refusal is None:
+            self.start()
+            for _ in range(3):
+                try:
+                    self.upload_one()
+                    done += 1
+                except Refusal as caught:
+                    refusal = caught.reason
+                    break
+            self.end()
+            self.clock.advance(3600)
+        self.assertEqual(done, 12)
+        self.assertIn("24 h cap of 12", refusal)
+
     def test_24h_cap_counts_errors_across_sessions(self):
         m = load_manifest(write_manifest(self.dir, [item(f"i{n}", scheduled="2026-12-20T19:00", caption=f"C{n}")
                                                     for n in range(12)], meta_uploads_per_24h=4))

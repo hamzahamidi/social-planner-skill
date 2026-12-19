@@ -29,12 +29,15 @@ The planner turns each of these into a check or a refusal.
 | `stories` | Story coverage per week, with the ones that need a link sticker marked as manual |
 | `mix` | Posts per topic per week on each platform and account. Give it observed files to include what is already live |
 | `session`, `next`, `record` | The upload gate. It issues one upload at a time, paces Meta, and verifies the caption read back from the platform |
+| `weekly` | Which targets on Meta's Weekly plan card fit under the pacing rules before the plan ends. Ad tasks are skipped |
 | `unblock`, `status`, `log` | Lift a block on the owner's word, see where things stand, and read the action log |
 
 **Meta pacing rules (defaults):**
 - at most 3 uploads per session
 - at least 120 s between uploads
-- at most 10 uploads in any 24 h
+- at most 10 uploads in any 24 h, rising by 2 after every 7 days with no Meta error record, up to 14; any Meta error sets it back to 10
+- at most 7 of those on Facebook and 7 on Instagram
+- no uploads between 00:00 and 07:00 manifest time
 - at least 60 minutes between sessions
 - error records count toward these limits, except a known composer refusal (Facebook's monthly link limit) recorded with `--outcome none`
 
@@ -182,6 +185,11 @@ These rules can be overridden under `rules`, with their defaults:
 | `meta_gap_seconds` | 120 |
 | `meta_uploads_per_24h` | 10 |
 | `meta_session_break_minutes` | 60 |
+| `meta_ramp_step` | 2, added to the 24 h cap per clean period |
+| `meta_ramp_days` | 7, the length of a clean period |
+| `meta_uploads_ceiling_24h` | 14. Above 14 it needs `meta_ceiling_reason` with the owner's words |
+| `meta_uploads_per_platform_24h` | 7, for Facebook and for Instagram each |
+| `quiet_hours` | `{"start": "00:00", "end": "07:00"}`, or `null` to turn it off |
 | `restriction_codes` | `["1390008", "368", "temporarily-blocked"]` |
 | `min_posts_per_day` | per platform, off by default |
 | `stories_per_week` | `{"min": 1, "max": 2, "platforms": ["instagram", "facebook"]}` |

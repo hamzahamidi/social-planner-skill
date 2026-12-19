@@ -119,6 +119,27 @@ class StoreTests(unittest.TestCase):
         self.assertIn("session cap of 2", out)
         self.assertIn("Meta uploads in the last 24 h: 2", self.run_cli(b, "status")[1])
 
+    def test_an_error_in_one_manifest_resets_the_ramp_for_the_whole_login(self):
+        a = self.make("a", [item(f"a{n}", caption=f"A{n}", scheduled="2026-12-30T19:00") for n in range(7)])
+        b = self.make("b", [item(f"b{n}", platform="facebook", caption=f"B{n}", scheduled="2026-12-30T19:00")
+                            for n in range(2)])
+        for n in range(7):
+            self.run_cli(a, "session", "start", "--apply", "--new-log")
+            self.upload(a, f"a{n}", f"A{n}")
+            self.run_cli(a, "session", "end", "--apply")
+            self.clock.advance(86400)
+        self.assertEqual(json.loads(self.run_cli(a, "status", "--json")[1])["meta_cap_24h"], 12)
+        self.run_cli(b, "session", "start", "--apply", "--new-log")
+        code, out, _ = self.run_cli(b, "next", "--apply", "--new-log")
+        self.run_cli(b, "record", "b0", "--result", "error", "--outcome", "none", "--op", op_of(out), "--apply",
+                     "--message", "You've used all 8 of your Facebook links this month.")
+        self.assertEqual(json.loads(self.run_cli(a, "status", "--json")[1])["meta_cap_24h"], 12)
+        self.clock.advance(120)
+        code, out, _ = self.run_cli(b, "next", "--apply", "--new-log")
+        self.run_cli(b, "record", "b1", "--result", "error", "--op", op_of(out), "--apply",
+                     "--message", "Something went wrong")
+        self.assertEqual(json.loads(self.run_cli(a, "status", "--json")[1])["meta_cap_24h"], 10)
+
     def test_a_reservation_holds_the_login_for_every_manifest(self):
         a = self.make("a", [item("a0", caption="A0")])
         b = self.make("b", [item("b0", caption="B0")])
