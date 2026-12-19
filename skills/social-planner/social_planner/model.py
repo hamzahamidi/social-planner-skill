@@ -25,7 +25,7 @@ class Rules:
     meta_gap_seconds: int = 120
     meta_uploads_per_24h: int = 10
     meta_session_break_minutes: int = 60
-    restriction_codes: list = field(default_factory=lambda: ["1390008", "368"])
+    restriction_codes: list = field(default_factory=lambda: ["1390008", "368", "temporarily-blocked"])
     min_posts_per_day: dict = field(default_factory=dict)
     stories_per_week: dict = field(
         default_factory=lambda: {"min": 1, "max": 2, "platforms": ["instagram", "facebook"]}

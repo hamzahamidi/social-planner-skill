@@ -24,7 +24,7 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(m.rules.meta_gap_seconds, 120)
         self.assertEqual(m.rules.meta_uploads_per_24h, 10)
         self.assertEqual(m.rules.meta_session_break_minutes, 60)
-        self.assertEqual(m.rules.restriction_codes, ["1390008", "368"])
+        self.assertEqual(m.rules.restriction_codes, ["1390008", "368", "temporarily-blocked"])
         self.assertTrue(m.items[0].is_meta)
         self.assertIs(m.by_id("a"), m.items[0])
 

@@ -177,6 +177,11 @@ class GateTests(unittest.TestCase):
         self.apply(gate.unblock(self.state, "owner accepts", None))
         self.assertEqual(self.state.blocks, [])
 
+    def test_block_message_without_a_code_restricts(self):
+        self.start()
+        entry = self.record(self.next()["item"], result="error", code="temporarily-blocked")
+        self.assertEqual(entry["block"]["kind"], "restriction")
+
     def test_past_items_are_skipped(self):
         self.clock.current = self.clock.current.replace(day=16, hour=20)
         self.start()
