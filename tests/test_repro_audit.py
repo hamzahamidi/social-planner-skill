@@ -258,16 +258,15 @@ class ObservationRepro(CliRepro):
         self.assertEqual(code, 0, out)
         self.clock.advance(120)
 
-    def test_A11_a_recorded_id_that_no_reading_shows_is_not_reported(self):
-        """Expected after the fix: audit reports a recorded platform id absent from a covering reading."""
+    def test_A11_a_recorded_id_that_the_platform_contradicts_is_reported(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         self.upload("ig0", "Caption 0", platform_id="thumbnail_7781")
         observed = write_json(self.dir, "ig.json", reading("instagram", [
             seen("2026-12-15T19:00", "Caption 0", platform_id="1652663586002373")]))
         _, out, _ = self.run_cli("audit", str(observed))
-        self.assertNotIn("thumbnail_7781", out)
+        self.assertIn("recorded as thumbnail_7781, but the platform shows 1652663586002373", out)
         report = json.loads(self.run_cli("audit", str(observed), "--json")[1])
-        self.assertEqual((report["summary"]["matched"], report["summary"]["caption_problems"]), (1, 0))
+        self.assertEqual(report["summary"]["id_problems"], 1)
 
     def test_A12_a_two_month_old_reading_is_flagged_and_cannot_be_applied(self):
         self.run_cli("session", "start", "--apply", "--new-log")

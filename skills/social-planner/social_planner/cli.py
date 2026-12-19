@@ -226,7 +226,7 @@ def _audit(ctx):
         append(ctx.log, entry, ctx.clock.now())
     s = report.summary()
     return 1 if any(s[k] for k in ("missing", "caption_problems", "ambiguous", "thin_days", "story_weeks_off",
-                               "variety")) else 0
+                               "variety", "reading_warnings", "id_problems")) else 0
 
 
 def _drafts(ctx):

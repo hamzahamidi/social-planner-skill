@@ -21,6 +21,7 @@ class AuditReport:
     no_topic: list = field(default_factory=list)
     other_posts: list = field(default_factory=list)
     reading_warnings: list = field(default_factory=list)
+    id_problems: list = field(default_factory=list)
 
     def live_matches(self) -> dict:
         return {
@@ -52,6 +53,7 @@ class AuditReport:
             "story_weeks_off": sum(1 for w in self.story_weeks if w.status != "ok"),
             "variety": len(self.variety),
             "reading_warnings": len(self.reading_warnings),
+            "id_problems": len(self.id_problems),
         }
 
 
@@ -87,7 +89,20 @@ def run_audit(manifest, readings, state, durations, now) -> AuditReport:
         variety=variety.check(posts, manifest.rules, manifest.timezone),
         no_topic=variety.without_topic(posts, manifest.rules),
         other_posts=variety.unplanned_posts(matches, manifest.timezone),
+        id_problems=_id_problems(matches, state),
     )
+
+
+def _id_problems(matches, state):
+    problems = []
+    for m in matches:
+        if m.item is None or m.observed is None or not m.observed.platform_id or m.how == "ambiguous":
+            continue
+        recorded = sorted(i for i in state.uploaded.get(m.item.id, ()) if i != "?")
+        if recorded and m.observed.platform_id not in recorded:
+            problems.append(f"{m.item.id}: recorded as {', '.join(recorded)}, but the platform shows "
+                            f"{m.observed.platform_id} for this post")
+    return problems
 
 
 def _failed_item(manifest, state, row, taken):
