@@ -30,6 +30,7 @@ The planner turns each of these into a check or a refusal.
 | `mix` | Posts per topic per week on each platform and account. Give it observed files to include what is already live |
 | `session`, `next`, `record` | The upload gate. It issues one upload at a time, paces Meta, and verifies the caption read back from the platform |
 | `commands` | Every command with its effect: `read` changes nothing, `write` appends to a log, `destructive` can remove or rewrite state (`doctor --repair`, `--break-lock`). Each command's `--help` states it too |
+| `diff` | The manifest against what the platform shows: to upload, live as planned, live with a different caption, failed, recorded but not seen, and posts that are not in the manifest |
 | `plan`, `approve` | `plan` lists what `next` would issue, in order, with a hash. `approve` records the owner's name against that hash. With `rules.approval: "hash"`, `next` refuses an item outside the approved plan or changed since, render file included |
 | `pause`, `resume` | Stop `next` for every manifest in the planner home, and lift that stop. Both need the owner's reason |
 | `unblock`, `status`, `log` | Lift a block on the owner's word, see where things stand, and read the action log |

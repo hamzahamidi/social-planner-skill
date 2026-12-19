@@ -2,6 +2,7 @@ import hashlib
 import json
 from typing import Optional
 
+from .audit import _failed_item
 from .lifecycle import fingerprint, issuable
 from .media import sha256
 
@@ -50,3 +51,38 @@ def check(manifest, state, item) -> Optional[str]:
         return (f"{item.id} changed since approval by {approved['by']}; show the owner plan again and run "
                 "approve with their name")
     return None
+
+
+CATEGORIES = ("create", "live", "changed", "failed", "missing", "unplanned")
+
+
+def diff(manifest, state, readings, matches, now) -> dict:
+    read = {(r.platform, r.account) for r in readings}
+    found = {m.item.id: m for m in matches if m.item is not None and m.observed is not None and m.how != "ambiguous"}
+    waiting = {it.id for it in upcoming(manifest, state, now)}
+    failed = {}
+    for r in readings:
+        for row in r.items:
+            if row.status == "failed":
+                it = _failed_item(manifest, state, row, failed)
+                if it is not None:
+                    failed[it.id] = row
+    out = {c: [] for c in CATEGORIES}
+    for it in sorted(manifest.items, key=lambda i: (i.scheduled, i.id)):
+        if (it.platform, it.account) not in read:
+            continue
+        m = found.get(it.id)
+        if it.id in failed or (m is not None and m.observed.status == "failed"):
+            out["failed"].append(it.id)
+        elif m is not None:
+            out["live" if m.caption_ok else "changed"].append(it.id)
+        elif it.id in waiting:
+            out["create"].append(it.id)
+        else:
+            out["missing"].append(it.id)
+    for m in matches:
+        if m.how == "unplanned" and m.observed is not None:
+            o = m.observed
+            out["unplanned"].append(f"{o.platform} {o.status} {o.scheduled.isoformat() if o.scheduled else 'unscheduled'}"
+                                    f" {o.caption[:40]!r}")
+    return out

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from social_planner.cli import main
 from social_planner.media import Probe
-from tests.helpers import FakeClock, isolate_home, item, write_manifest
+from tests.helpers import FakeClock, isolate_home, item, reading, seen, write_json, write_manifest
 
 
 def probe(path):
@@ -88,6 +88,24 @@ class ApprovalTests(unittest.TestCase):
         self.assertIn('rules.approval is "none"', self.run_cli("validate")[1])
         self.write(self.items, approval="hash")
         self.assertNotIn("rules.approval", self.run_cli("validate")[1])
+
+
+    def test_diff_puts_each_item_in_one_category(self):
+        self.write(self.items + [item("yt", platform="youtube", scheduled="2026-12-20T19:00", caption="Y", title="T")])
+        rows = [seen("2026-12-15T19:00", "Caption 0"), seen("2026-12-16T19:00", "Caption 1 with a typo"),
+                seen("2026-12-19T19:00", "Something else")]
+        path = write_json(self.dir, "ig.json", reading("instagram", rows))
+        code, out = self.run_cli("diff", str(path), "--json")
+        result = json.loads(out)
+        self.assertEqual((result["live"], result["changed"], result["create"]), (["ig0"], ["ig1"], ["ig2"]))
+        self.assertEqual(len(result["unplanned"]), 1)
+        self.assertEqual(code, 1)
+
+    def test_diff_reports_a_failed_row(self):
+        rows = [seen("2026-12-15T19:00", "Caption 0", status="failed")]
+        result = json.loads(self.run_cli("diff", str(write_json(self.dir, "ig.json", reading("instagram", rows))),
+                                         "--json")[1])
+        self.assertEqual(result["failed"], ["ig0"])
 
 
 if __name__ == "__main__":

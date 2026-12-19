@@ -48,7 +48,7 @@ EFFECTS = {
     "validate": "read", "audit": "write", "drafts": "write", "stories": "read", "mix": "read",
     "session": "write", "next": "write", "record": "write", "unblock": "write", "status": "read", "log": "read",
     "doctor": "destructive", "reconcile": "write", "retry": "write", "requirements": "read",
-    "pause": "write", "resume": "write", "commands": "read", "plan": "read", "approve": "write",
+    "pause": "write", "resume": "write", "commands": "read", "plan": "read", "approve": "write", "diff": "read",
 }
 
 
@@ -67,6 +67,8 @@ def build_parser():
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
     sub.add_parser("commands", parents=[common], help="list every command with its effect")
     sub.add_parser("plan", parents=[common], help="the items next would issue, in order, with the plan hash")
+    p = sub.add_parser("diff", parents=[common], help="the plan against what the platform shows")
+    p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
     p = sub.add_parser("approve", parents=[common], help="record that the owner approved the plan they were shown")
     p.add_argument("--hash", required=True, dest="plan_hash", help="the hash plan printed")
     p.add_argument("--by", required=True, help="the owner's name")
@@ -529,6 +531,22 @@ def _plan(ctx):
     return 0
 
 
+DIFF_TEXT = {"create": "to upload", "live": "live as planned", "changed": "live with a different caption",
+             "failed": "failed on the platform", "missing": "recorded but not seen", "unplanned": "on the platform, not in the manifest"}
+
+
+def _diff(ctx):
+    readings = ctx.readings()
+    found = match(ctx.manifest, readings, ctx.state, ctx.durations())
+    result = approval.diff(ctx.manifest, ctx.state, readings, found, ctx.clock.now())
+    lines = []
+    for category, names in result.items():
+        lines.append(f"{category} ({DIFF_TEXT[category]}): {len(names)}")
+        lines += [f"  {n}" for n in names]
+    ctx.emit("\n".join(lines), result)
+    return 1 if any(result[c] for c in ("changed", "failed", "missing")) else 0
+
+
 def _approve(ctx):
     if not ctx.args.by.strip():
         raise gate.Refusal("--by needs the owner's name")
@@ -630,7 +648,7 @@ def _log(ctx):
 COMMANDS = {
     "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log, "doctor": _doctor,
-    "reconcile": _reconcile, "retry": _retry, "plan": _plan, "approve": _approve, "requirements": _requirements,
+    "reconcile": _reconcile, "retry": _retry, "plan": _plan, "approve": _approve, "diff": _diff, "requirements": _requirements,
 }
 STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry", "approve"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}

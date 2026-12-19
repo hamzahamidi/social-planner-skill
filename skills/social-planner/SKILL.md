@@ -89,6 +89,7 @@ record ID --result draft-deleted --platform-id DRAFT_ID --owner-approved --apply
 unblock --reason "owner's words" [--kind restriction|unknown|auth|caption-mismatch] --apply
 status
 plan
+diff OBSERVED.json...
 approve --hash HASH --by "owner's name" --apply
 pause --reason "owner's words" --apply
 resume --reason "owner's words" --apply
