@@ -358,7 +358,7 @@ def _status(ctx):
         "blocks": [{k: v for k, v in b.items()} for b in s.blocks],
         "planned": len(ctx.manifest.items),
         "states": {it.id: item_state(s, it.id, fingerprint(it)) for it in ctx.manifest.items},
-        "next_meta_upload": _next_meta_time(s, ctx.manifest.rules, now, current.cap),
+        "next_meta_upload": _next_meta_time(ctx, now),
     }
     data["verified"] = sorted(i for i, st in data["states"].items() if st in DONE)
     counts = {}
@@ -389,14 +389,12 @@ def _status(ctx):
     return 1 if s.blocks or attention else 0
 
 
-def _next_meta_time(state, rules, now, cap):
-    if not state.meta_uploads:
+def _next_meta_time(ctx, now):
+    if not ctx.state.meta_uploads and not ctx.state.blocks:
         return None
-    times = sorted(u["ts"] for u in state.meta_uploads)
-    allowed = times[-1] + timedelta(seconds=rules.meta_gap_seconds)
-    recent = [t for t in times if t > now - timedelta(hours=24)]
-    if len(recent) >= cap:
-        allowed = max(allowed, recent[len(recent) - cap] + timedelta(hours=24))
+    allowed = weekly.next_allowed(ctx.state, ctx.manifest.rules, ctx.manifest.timezone, now)
+    if allowed is None:
+        return "not within 8 days: a block or the rules leave no slot"
     return iso(allowed) if allowed > now else None
 
 

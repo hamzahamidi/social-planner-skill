@@ -101,7 +101,7 @@ def slots(state, rules, tz, now, ends_at, wanted):
             continue
         wanted.remove(pick)
         history.append((t, pick))
-        taken.append(pick)
+        taken.append((t, pick))
         in_session += 1
         last = t
         t += STEP
@@ -110,8 +110,15 @@ def slots(state, rules, tz, now, ends_at, wanted):
 
 def capacity(state, rules, tz, now, ends_at) -> dict:
     demand = [p for _ in range(rules.meta_uploads_ceiling_24h * 8) for p in META_PLATFORMS]
-    taken = slots(state, rules, tz, now, ends_at, demand)
+    taken = [p for _, p in slots(state, rules, tz, now, ends_at, demand)]
     return {p: taken.count(p) for p in META_PLATFORMS}
+
+
+def next_allowed(state, rules, tz, now):
+    first = slots(state, rules, tz, now, now + timedelta(days=8), [META_PLATFORMS[0]])
+    other = slots(state, rules, tz, now, now + timedelta(days=8), [META_PLATFORMS[1]])
+    times = [t for t, _ in first + other]
+    return min(times) if times else None
 
 
 def _already_scheduled(task, manifest, state, now, ends_at):
@@ -133,7 +140,7 @@ def fit(plan, manifest, state, now) -> list:
     order = {key: n for n, key in enumerate(FILL_ORDER)}
     open_tasks = sorted((r for r in results if r.gap), key=lambda r: order[(r.task.platform, r.task.kind)])
     wanted = [r.task.platform for r in open_tasks for _ in range(r.gap)]
-    taken = slots(state, manifest.rules, manifest.timezone, now, plan.ends_at, wanted)
+    taken = [p for _, p in slots(state, manifest.rules, manifest.timezone, now, plan.ends_at, wanted)]
     free = {p: taken.count(p) for p in META_PLATFORMS}
     for r in open_tasks:
         r.fits = min(r.gap, free[r.task.platform])
