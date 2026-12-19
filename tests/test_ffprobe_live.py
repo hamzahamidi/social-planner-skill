@@ -7,7 +7,13 @@ from pathlib import Path
 from social_planner.media import ffprobe
 
 
-@unittest.skipUnless(shutil.which("ffprobe") and shutil.which("ffmpeg"), "ffmpeg and ffprobe not installed")
+def _works(tool):
+    if not shutil.which(tool):
+        return False
+    return subprocess.run([tool, "-version"], capture_output=True).returncode == 0
+
+
+@unittest.skipUnless(_works("ffprobe") and _works("ffmpeg"), "ffmpeg and ffprobe not installed or not working")
 class FfprobeLiveTests(unittest.TestCase):
     def test_live_ffprobe(self):
         with tempfile.TemporaryDirectory() as tmp:
