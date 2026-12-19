@@ -65,6 +65,10 @@ class Item:
         return self.kind == "story"
 
     @property
+    def counts_as_link_post(self) -> bool:
+        return bool(self.link) and not self.is_story
+
+    @property
     def is_meta(self) -> bool:
         return self.platform in META_PLATFORMS
 

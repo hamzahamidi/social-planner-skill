@@ -79,7 +79,7 @@ def _check_meta(state, rules, now):
 
 def _check_link_quota(manifest, state, item, now):
     quota = (manifest.rules.link_quota or {}).get(item.platform)
-    if not item.link or quota is None:
+    if not item.counts_as_link_post or quota is None:
         return
     month = now.astimezone(manifest.timezone).strftime("%Y-%m")
     used = sum(1 for u in state.meta_uploads if u.get("link") and u.get("platform") == item.platform
@@ -160,7 +160,7 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
     except KeyError:
         raise Refusal(f"unknown item {item_id}")
     entry = {"cmd": "record", "item": item.id, "platform": item.platform, "result": result, "fp": fingerprint(item)}
-    if item.link:
+    if item.counts_as_link_post:
         entry["link"] = True
     if platform_id:
         entry["platform_id"] = platform_id

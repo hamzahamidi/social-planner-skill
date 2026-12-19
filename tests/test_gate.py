@@ -72,6 +72,19 @@ class GateTests(unittest.TestCase):
                            "facebook link quota of 8 for 2026-12 reached (facebook.link_posts_month, observed, web path)")
         self.assertEqual(self.next(item_id="plain")["item"], "plain")
 
+    def test_stories_with_a_link_do_not_use_the_link_quota(self):
+        items = [item(f"s{n}", platform="facebook", kind="story", caption=f"story {n}", render=f"s{n}.mp4",
+                      link="https://example.org", scheduled=f"2026-12-{15 + n}T19:00") for n in range(9)]
+        items.append(item("post", platform="facebook", caption="post https://example.org",
+                          link="https://example.org", scheduled="2026-12-29T19:00"))
+        self.manifest = load_manifest(write_manifest(self.dir, items, link_quota={"facebook": 1},
+                                                     meta_uploads_per_session=20, meta_uploads_per_24h=20))
+        for n in range(10):
+            self.clock.advance(86400)
+            self.start()
+            self.record(self.next()["item"])
+            self.end()
+
     def test_link_quota_is_off_unless_the_owner_sets_it(self):
         self.manifest = load_manifest(write_manifest(self.dir, [item("fb0", platform="facebook", caption="x",
                                                                      link="https://example.org")]))
