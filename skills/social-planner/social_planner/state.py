@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 
+from .lifecycle import error_state
 from .model import META_PLATFORMS
 
 
@@ -19,6 +20,7 @@ class State:
     live_ok: dict = field(default_factory=dict)
     other_posts: dict = field(default_factory=dict)
     login_pending: Optional[dict] = None
+    items: dict = field(default_factory=dict)
     unknown_safety: list = field(default_factory=list)
 
     def session_meta_uploads(self) -> list:
@@ -31,6 +33,13 @@ def _ts(entry) -> datetime:
     return datetime.fromisoformat(entry["ts"])
 
 
+def _move(state: State, item: str, to: str, entry: dict, **extra) -> None:
+    row = state.items.setdefault(item, {})
+    row.update(extra)
+    row["state"] = to
+    row["since"] = entry["ts"]
+
+
 def _apply_record(state: State, entry: dict) -> None:
     item = entry["item"]
     result = entry["result"]
@@ -41,7 +50,7 @@ def _apply_record(state: State, entry: dict) -> None:
         state.platform_ids.setdefault(item, [])
         if entry["platform_id"] not in state.platform_ids[item]:
             state.platform_ids[item].append(entry["platform_id"])
-    if result in ("uploaded", "error") and entry.get("platform") in META_PLATFORMS:
+    if result in ("uploaded", "error") and entry.get("platform") in META_PLATFORMS and entry.get("counts", True):
         state.meta_uploads.append({
             "ts": _ts(entry),
             "session": entry["session"] if "session" in entry else (state.session["id"] if state.session else None),
@@ -49,13 +58,21 @@ def _apply_record(state: State, entry: dict) -> None:
         })
     if result == "uploaded":
         state.uploaded.setdefault(item, set()).add(entry.get("platform_id") or "?")
+        _move(state, item, "submitted_ok" if entry.get("matched") else "caption_mismatch", entry, fp=entry.get("fp"))
+        if entry.get("changed_since_next"):
+            _move(state, item, "changed", entry)
+    if result == "caption-fixed" and entry.get("matched"):
+        _move(state, item, "submitted_ok", entry, fp=entry.get("fp"))
+    if result == "error":
+        _move(state, item, error_state(entry), entry)
     if result in ("uploaded", "caption-fixed") and entry.get("matched"):
         state.verified[item] = {"platform_id": entry.get("platform_id"), "ts": entry["ts"]}
         state.blocks = [b for b in state.blocks if not (b["kind"] == "caption-mismatch" and b.get("item") == item)]
     if result == "draft-deleted" and item in state.uploaded:
-        state.uploaded[item].discard(entry.get("platform_id"))
+        state.uploaded[item].discard(entry.get("platform_id") or "?")
         if not state.uploaded[item]:
             del state.uploaded[item]
+            _move(state, item, "planned", entry)
     if result == "draft-deleted":
         state.deleted_drafts.append({"item": item, "platform_id": entry.get("platform_id"), "ts": entry["ts"]})
     if entry.get("block"):
@@ -75,6 +92,44 @@ def _apply_audit(state: State, entry: dict) -> None:
     else:
         for item in ok:
             state.live_ok[item] = entry["ts"]
+    if "observations" in entry:
+        _apply_observations(state, entry)
+        return
+    for item in ok:
+        if state.items.get(item, {}).get("state", "planned") in ("planned", "ready", "submitted_ok"):
+            _move(state, item, "scheduled_seen", entry)
+
+
+SEEN_FROM = ("planned", "ready", "submitted_ok", "scheduled_seen", "published_seen", "caption_mismatch")
+LIVE_STATES = ("submitted_ok", "scheduled_seen", "published_seen", "caption_mismatch")
+
+
+def _older_than_state(state: State, item: str, read_at) -> bool:
+    since = state.items.get(item, {}).get("since")
+    return bool(read_at and since and datetime.fromisoformat(read_at) < datetime.fromisoformat(since))
+
+
+def _apply_observations(state: State, entry: dict) -> None:
+    for item, ob in entry["observations"].items():
+        current = state.items.get(item, {}).get("state", "planned")
+        if current not in SEEN_FROM + ("failed", "gone") or _older_than_state(state, item, ob.get("read_at")):
+            continue
+        if ob["platform_id"]:
+            state.platform_ids.setdefault(item, [])
+            if ob["platform_id"] not in state.platform_ids[item]:
+                state.platform_ids[item].append(ob["platform_id"])
+        if ob["status"] == "failed":
+            _move(state, item, "failed", entry)
+        elif ob["caption_ok"] is False:
+            _move(state, item, "caption_mismatch", entry)
+        else:
+            _move(state, item, "published_seen" if ob["status"] == "published" else "scheduled_seen", entry)
+    absent = entry.get("absent", {})
+    if isinstance(absent, list):
+        absent = dict.fromkeys(absent)
+    for item, read_at in absent.items():
+        if state.items.get(item, {}).get("state") in LIVE_STATES and not _older_than_state(state, item, read_at):
+            _move(state, item, "gone", entry)
     posts = entry.get("other_posts", [])
     if "channels_read" in entry:
         for platform, account in entry["channels_read"]:
@@ -87,7 +142,31 @@ def _apply_audit(state: State, entry: dict) -> None:
 
 
 KNOWN = {"session-start", "session-end", "next", "record", "unblock", "audit", "refused", "drafts", "migrated",
-         "lock-broken", "repaired"}
+         "lock-broken", "repaired", "reconcile", "retry"}
+
+RECONCILED = {"found_ok": "submitted_ok", "found_mismatch": "caption_mismatch", "failed": "failed",
+              "absent": "absent"}
+
+
+def _apply_reconcile(state: State, entry: dict) -> None:
+    item = entry["item"]
+    if state.pending and state.pending["item"] == item and (
+            not state.pending.get("op") or not entry.get("op") or entry["op"] == state.pending["op"]):
+        state.pending = None
+    if entry.get("counts") and entry.get("platform") in META_PLATFORMS:
+        state.meta_uploads.append({"ts": _ts(entry), "session": entry.get("session"), "item": item})
+    if entry.get("platform_id"):
+        state.platform_ids.setdefault(item, [])
+        if entry["platform_id"] not in state.platform_ids[item]:
+            state.platform_ids[item].append(entry["platform_id"])
+    if entry["outcome"] in ("found_ok", "found_mismatch"):
+        state.uploaded.setdefault(item, set()).add(entry.get("platform_id") or "?")
+    state.blocks = [b for b in state.blocks if not (b["kind"] == "unknown" and b.get("item") == item)]
+    if entry.get("block"):
+        block = dict(entry["block"])
+        block["ts"] = entry["ts"]
+        state.blocks.append(block)
+    _move(state, item, RECONCILED[entry["outcome"]], entry, fp=entry.get("fp"))
 
 
 def last_upload(state: State):
@@ -103,11 +182,16 @@ def replay(entries: list) -> State:
         elif cmd == "session-end":
             state.session = None
         elif cmd == "next":
+            _move(state, entry["item"], "reserved", entry, fp=entry.get("fp"))
             state.pending = {"item": entry["item"], "platform": entry["platform"], "issued": _ts(entry),
                              "op": entry.get("op"), "lease_until": entry.get("lease_until"),
-                             "manifest": entry.get("manifest")}
+                             "manifest": entry.get("manifest"), "fp": entry.get("fp")}
         elif cmd == "record":
             _apply_record(state, entry)
+        elif cmd == "reconcile":
+            _apply_reconcile(state, entry)
+        elif cmd == "retry":
+            _move(state, entry["item"], "ready", entry)
         elif cmd == "unblock":
             kind = entry.get("kind")
             state.blocks = [b for b in state.blocks if kind and b["kind"] != kind]

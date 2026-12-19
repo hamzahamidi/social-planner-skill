@@ -1,0 +1,12 @@
+{
+  "about": "Error classes the planner knows. An error that matches nothing here is unknown, which blocks the Meta login until reconcile or the owner. Add a line only with a source.",
+  "codes": [
+    {"code": "1390008", "class": "restriction", "source": "docs/platform-notes.md: Meta Business Suite field report, December 2026"},
+    {"code": "368", "class": "restriction", "source": "https://developers.facebook.com/docs/graph-api/guides/error-handling"},
+    {"code": "temporarily-blocked", "class": "restriction", "source": "Planner convention for a block message that shows no code"}
+  ],
+  "patterns": [
+    {"pattern": "temporarily blocked", "class": "restriction", "source": "docs/platform-notes.md: error 1390008"},
+    {"pattern": "used all \\d+ of your facebook links", "class": "composer-refused", "platforms": ["facebook"], "source": "docs/platform-notes.md: Facebook link limit"}
+  ]
+}

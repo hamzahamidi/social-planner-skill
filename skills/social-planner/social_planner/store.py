@@ -11,8 +11,8 @@ from .log import LogError
 from .manifest import LOGIN_PATTERN
 from .model import META_PLATFORMS
 
-SCHEMA = 2
 LOCK_WAIT_SECONDS = 10.0
+LOGIN_BLOCKS = ("restriction", "unknown", "auth")
 
 
 class LockBusy(LogError):
@@ -113,8 +113,10 @@ def ledger_copy(entry: dict) -> bool:
         return entry.get("platform") in META_PLATFORMS
     if cmd == "record":
         return entry.get("platform") in META_PLATFORMS and entry.get("result") in ("uploaded", "error")
+    if cmd == "reconcile":
+        return entry.get("platform") in META_PLATFORMS
     if cmd == "unblock":
-        return entry.get("kind") == "restriction"
+        return entry.get("kind") in LOGIN_BLOCKS
     return False
 
 

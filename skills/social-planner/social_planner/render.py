@@ -66,6 +66,8 @@ def audit_json(report) -> dict:
         "story_weeks": [story_json(w) for w in report.story_weeks],
         "variety": [_violation_json(v) for v in report.variety],
         "no_topic": report.no_topic,
+        "reading_warnings": report.reading_warnings,
+        "id_problems": report.id_problems,
     }
 
 
@@ -78,6 +80,8 @@ def audit_text(report) -> str:
             lines.append(f"{title} ({len(rows)})")
             lines.extend(f"  {r}" for r in rows)
 
+    section("Readings to redo", report.reading_warnings)
+    section("Platform ids that do not match", report.id_problems)
     section("Missing on the platform", [f"{m.item.id}: {m.item.platform} {_when(m.item.scheduled)}" for m in report.missing])
     section("Days below the minimum", [f"{p} {d.isoformat()}: {n} live, minimum {k}" for p, d, n, k in report.thin_days])
     section("Caption problems", [

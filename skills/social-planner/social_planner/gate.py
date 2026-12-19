@@ -1,7 +1,9 @@
 import math
 from datetime import timedelta
 
+from . import errors
 from .captions import compare, looks_truncated
+from .lifecycle import NEXT_STEP, fingerprint, issuable, item_state
 from .state import last_upload
 from .timeutil import iso
 
@@ -53,7 +55,16 @@ def _check_meta(state, rules, now):
         raise Refusal("no open session")
     restriction = _block(state, "restriction")
     if restriction:
-        raise Refusal(f"blocked: restriction on {restriction.get('item')}; only the owner can lift it with unblock")
+        raise Refusal(f"blocked: restriction on {restriction.get('item')}; only the owner can lift it with "
+                      "unblock --kind restriction")
+    unknown = _block(state, "unknown")
+    if unknown:
+        raise Refusal(f"blocked: the error on {unknown.get('item')} may have saved a post; run reconcile with a fresh "
+                      "reading of the platform, or the owner can lift it with unblock --kind unknown")
+    auth = _block(state, "auth")
+    if auth:
+        raise Refusal(f"blocked: sign-in problem on {auth.get('item')}; once the owner has signed in, "
+                      "unblock --kind auth")
     in_session = state.session_meta_uploads()
     if len(in_session) >= rules.meta_uploads_per_session:
         raise Refusal(f"session cap of {rules.meta_uploads_per_session} Meta uploads reached")
@@ -72,15 +83,12 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
     mismatch = _block(state, "caption-mismatch")
     if mismatch:
         raise Refusal(f"blocked: caption-mismatch on {mismatch.get('item')}; fix the caption and record caption-fixed")
-    live_ok = set(state.live_ok)
     if item_id is not None:
-        chosen = _named_item(manifest, state, now, platform, item_id, live_ok)
+        chosen = _named_item(manifest, state, now, platform, item_id)
     else:
         candidates = [
             it for it in sorted(manifest.items, key=lambda i: i.scheduled)
-            if it.id not in state.verified and it.id not in state.uploaded and it.id not in live_ok
-            and it.scheduled > now
-            and (platform is None or it.platform == platform)
+            if issuable(state, it.id) and it.scheduled > now and (platform is None or it.platform == platform)
         ]
         if not candidates:
             raise Refusal("nothing left to upload")
@@ -91,21 +99,21 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
             raise Refusal(f"the Meta login is reserved for {other['item']} from {other.get('manifest')}; "
                           "that upload must be recorded first")
         _check_meta(state, manifest.rules, now)
-    return {"cmd": "next", "item": chosen.id, "platform": chosen.platform}
+    return {"cmd": "next", "item": chosen.id, "platform": chosen.platform, "fp": fingerprint(chosen)}
 
 
-def _named_item(manifest, state, now, platform, item_id, live_ok):
+def _named_item(manifest, state, now, platform, item_id):
     chosen = next((it for it in manifest.items if it.id == item_id), None)
     if chosen is None:
         raise Refusal(f"unknown item {item_id}")
-    if chosen.id in state.verified or chosen.id in live_ok:
-        raise Refusal(f"{item_id} is already verified")
-    if chosen.id in state.uploaded:
-        ids = ", ".join(sorted(state.uploaded[chosen.id]))
-        raise Refusal(
-            f"{item_id} was already uploaded as {ids}; never upload it again. Fix the caption and record "
-            "caption-fixed, or, once the owner has deleted that post, record draft-deleted with its platform id "
-            "and --owner-approved")
+    current = item_state(state, chosen.id, fingerprint(chosen))
+    if not issuable(state, chosen.id):
+        reason = f"{item_id} is {current}; next step: {NEXT_STEP.get(current, 'tell the owner')}"
+        if chosen.id in state.uploaded:
+            ids = ", ".join(sorted(state.uploaded[chosen.id]))
+            reason += (f". It was uploaded as {ids}: never upload it again. Once the owner has deleted that post, "
+                       "record draft-deleted with its platform id and --owner-approved")
+        raise Refusal(reason)
     if platform is not None and chosen.platform != platform:
         raise Refusal(f"{item_id} is on {chosen.platform}, not {platform}")
     if chosen.scheduled <= now:
@@ -129,14 +137,14 @@ def instructions(item, op=None) -> list:
 
 
 def record(manifest, state, item_id, result, now, readback=None, platform_id=None, code=None,
-           message=None, owner_approved=False, op=None) -> dict:
+           message=None, owner_approved=False, op=None, error_class=None, outcome="unknown") -> dict:
     if result not in RESULTS:
         raise Refusal(f"result must be one of {', '.join(RESULTS)}")
     try:
         item = manifest.by_id(item_id)
     except KeyError:
         raise Refusal(f"unknown item {item_id}")
-    entry = {"cmd": "record", "item": item.id, "platform": item.platform, "result": result}
+    entry = {"cmd": "record", "item": item.id, "platform": item.platform, "result": result, "fp": fingerprint(item)}
     if platform_id:
         entry["platform_id"] = platform_id
     if result in ("uploaded", "error") and (not state.pending or state.pending["item"] != item.id):
@@ -146,7 +154,9 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
             raise Refusal(f"pass --op {state.pending['op']}: the reservation next printed for {item.id}"
                           if op is None else f"op {op} does not match the reservation for {item.id}")
         entry["op"] = op
-    if result == "caption-fixed" and not any(
+    if result == "uploaded" and state.pending and state.pending.get("fp") and state.pending["fp"] != entry["fp"]:
+        entry["changed_since_next"] = True
+    if result == "caption-fixed" and item_state(state, item.id) != "caption_mismatch" and not any(
         b["kind"] == "caption-mismatch" and b.get("item") == item.id for b in state.blocks
     ):
         raise Refusal(f"no caption-mismatch block on {item.id}; caption-fixed only clears a recorded mismatch")
@@ -159,16 +169,45 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
         if not entry["matched"] and result == "uploaded":
             entry["block"] = {"kind": "caption-mismatch", "item": item.id}
     if result == "error":
+        if outcome not in errors.OUTCOMES:
+            raise Refusal(f"--outcome must be one of {', '.join(errors.OUTCOMES)}")
+        if outcome == "none" and not (message or "").strip():
+            raise Refusal("--outcome none needs --message with what shows nothing was saved, such as the composer "
+                          "still open with Schedule disabled")
+        if error_class is not None and error_class not in errors.ORDER:
+            raise Refusal(f"--class must be one of {', '.join(errors.ORDER)}")
         entry["code"] = str(code) if code is not None else None
         if message:
             entry["message"] = message
-        if entry["code"] in manifest.rules.restriction_codes:
-            entry["block"] = {"kind": "restriction", "item": item.id, "code": entry["code"]}
+        entry["class"] = errors.resolve(item.platform, entry["code"], message, manifest.rules.restriction_codes,
+                                        error_class)
+        entry["outcome"] = outcome
+        entry["counts"] = errors.counts_as_upload(entry["class"], outcome)
+        kind = errors.LOGIN_BLOCK.get(entry["class"]) if item.is_meta else None
+        if kind:
+            entry["block"] = {"kind": kind, "item": item.id, "code": entry["code"]}
     if result == "draft-deleted":
         if not owner_approved:
             raise Refusal("draft-deleted needs --owner-approved: delete only after the owner's explicit yes")
         entry["owner_approved"] = True
     return entry
+
+
+RETRYABLE = ("absent", "failed", "gone", "refused", "rejected")
+
+
+def retry(manifest, state, item_id, reason) -> dict:
+    try:
+        item = manifest.by_id(item_id)
+    except KeyError:
+        raise Refusal(f"unknown item {item_id}")
+    if not reason or not reason.strip():
+        raise Refusal("a reason is required: quote the owner's instruction")
+    current = item_state(state, item.id, fingerprint(item))
+    if current not in RETRYABLE:
+        raise Refusal(f"{item.id} is {current}; retry only works on {', '.join(RETRYABLE)}. "
+                      f"Next step: {NEXT_STEP.get(current, 'next will issue it')}")
+    return {"cmd": "retry", "item": item.id, "from": current, "reason": reason.strip()}
 
 
 def unblock(state, reason, kind=None) -> dict:
@@ -177,7 +216,7 @@ def unblock(state, reason, kind=None) -> dict:
     if not reason or not reason.strip():
         raise Refusal("a reason is required: quote the owner's instruction")
     kinds = sorted({b["kind"] for b in state.blocks})
-    if kind is None and ("restriction" in kinds or len(kinds) > 1):
+    if kind is None and (set(kinds) - {"caption-mismatch"} or len(kinds) > 1):
         raise Refusal(f"name the block to lift with --kind: active blocks are {', '.join(kinds)}")
     if kind is not None and kind not in kinds:
         raise Refusal(f"no {kind} block is active; active blocks are {', '.join(kinds)}")

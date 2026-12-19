@@ -36,7 +36,7 @@ The planner turns each of these into a check or a refusal.
 - at least 120 s between uploads
 - at most 10 uploads in any 24 h
 - at least 60 minutes between sessions
-- error records count toward these limits
+- error records count toward these limits, except a known composer refusal (Facebook's monthly link limit) recorded with `--outcome none`
 
 **Blocks:**
 - A restriction error (1390008, 368, or `temporarily-blocked` for a block message without a code) blocks Meta uploads until the owner says otherwise.
@@ -97,6 +97,8 @@ The audit reports these planted problems:
 - one captionless Reel
 - one week with no Story
 
+The example readings are dated 14 December 2026, so the audit also lists them under "Readings to redo". A real reading must be less than 24 hours old for `audit --apply`.
+
 The drafts list offers one stale draft for deletion, with its replacement. Delete `examples/planner-log.jsonl` afterwards.
 
 ## The manifest
@@ -141,8 +143,10 @@ The drafts list offers one stale draft for deletion, with its replacement. Delet
 Meta counts uploads per login, so the planner does too. Name the login each account posts through:
 
 ```json
-"accounts": {"main": {"login": "meta-nextvariable"}}
+"accounts": {"main": {"login": "meta-nextvariable", "handle": "@nextvariable"}}
 ```
+
+`handle` is optional. When it is set, a reading whose `account_handle` differs is refused, so a reading of the wrong account never counts.
 
 Every manifest that names the same login shares one session, one reservation, one 24 h count and one restriction, wherever its folder is. A manifest that names none uses `meta-default`, which every such manifest shares. A login is lower case letters, digits, dots, dashes and underscores. All Facebook and Instagram items in one manifest must use one login.
 

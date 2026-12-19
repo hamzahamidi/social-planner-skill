@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Optional
 from zoneinfo import ZoneInfo
@@ -10,7 +10,8 @@ from .timeutil import parse_local
 
 STATUSES = ("scheduled", "published", "draft", "failed")
 LIVE = ("scheduled", "published")
-READING_KEYS = {"platform", "account", "read_at", "source", "range", "items"}
+READING_KEYS = {"platform", "account", "read_at", "source", "range", "items", "complete", "account_handle",
+                "rows_seen"}
 ITEM_KEYS = {
     "platform_id", "status", "kind", "scheduled", "caption", "caption_complete",
     "duration_s", "has_link_sticker", "note", "topic",
@@ -52,6 +53,9 @@ class Reading:
     range_from: Optional[date]
     range_to: Optional[date]
     items: list
+    complete: bool = False
+    account_handle: Optional[str] = None
+    rows_seen: Optional[int] = None
 
     def covers(self, day: date) -> bool:
         if self.range_from and day < self.range_from:
@@ -126,6 +130,30 @@ def load_reading(path: Path, tz: ZoneInfo) -> Reading:
             index=index,
             topic=topic.strip() if topic else None,
         ))
+    complete = data.get("complete", False)
+    if not isinstance(complete, bool):
+        problems.append(f"{path.name}: complete must be true or false")
+    rows_seen = data.get("rows_seen")
+    if rows_seen is not None and (not isinstance(rows_seen, int) or rows_seen < len(items)):
+        problems.append(f"{path.name}: rows_seen must be a whole number no smaller than the items listed")
     if problems:
         raise ObservedError(problems)
-    return Reading(platform, account, read_at, data.get("source", ""), range_from, range_to, items)
+    return Reading(platform, account, read_at, data.get("source", ""), range_from, range_to, items,
+                   complete is True, data.get("account_handle"), rows_seen)
+
+
+def reading_problems(manifest, reading, now, max_age_hours) -> list:
+    problems = []
+    if reading.read_at is None:
+        problems.append(f"{reading.platform} {reading.account}: no read_at, so its age is unknown")
+    elif reading.read_at > now + timedelta(minutes=5):
+        problems.append(f"{reading.platform} {reading.account}: read_at {reading.read_at.isoformat()} is in the "
+                        "future; write the time you read the screen")
+    elif now - reading.read_at > timedelta(hours=max_age_hours):
+        problems.append(f"{reading.platform} {reading.account}: read at {reading.read_at.isoformat()}, "
+                        f"more than {max_age_hours} h ago; read the platform again")
+    expected = manifest.handles.get(reading.account)
+    if expected and reading.account_handle and reading.account_handle.lstrip("@") != expected.lstrip("@"):
+        problems.append(f"{reading.platform} {reading.account}: the reading shows {reading.account_handle}, "
+                        f"but the manifest says {expected}")
+    return problems

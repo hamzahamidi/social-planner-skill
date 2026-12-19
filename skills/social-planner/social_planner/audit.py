@@ -3,8 +3,8 @@ from datetime import timedelta
 
 from . import variety
 from .stories import story_weeks
-from .match import match
-from .timeutil import local_date
+from .match import _slot, caption_status, match
+from .timeutil import iso, local_date
 
 
 @dataclass
@@ -20,6 +20,8 @@ class AuditReport:
     variety: list = field(default_factory=list)
     no_topic: list = field(default_factory=list)
     other_posts: list = field(default_factory=list)
+    reading_warnings: list = field(default_factory=list)
+    id_problems: list = field(default_factory=list)
 
     def live_matches(self) -> dict:
         return {
@@ -50,6 +52,8 @@ class AuditReport:
             "thin_days": len(self.thin_days),
             "story_weeks_off": sum(1 for w in self.story_weeks if w.status != "ok"),
             "variety": len(self.variety),
+            "reading_warnings": len(self.reading_warnings),
+            "id_problems": len(self.id_problems),
         }
 
 
@@ -85,4 +89,54 @@ def run_audit(manifest, readings, state, durations, now) -> AuditReport:
         variety=variety.check(posts, manifest.rules, manifest.timezone),
         no_topic=variety.without_topic(posts, manifest.rules),
         other_posts=variety.unplanned_posts(matches, manifest.timezone),
+        id_problems=_id_problems(matches, state),
     )
+
+
+def _id_problems(matches, state):
+    problems = []
+    for m in matches:
+        if m.item is None or m.observed is None or not m.observed.platform_id or m.how == "ambiguous":
+            continue
+        recorded = sorted(i for i in state.uploaded.get(m.item.id, ()) if i != "?")
+        if recorded and m.observed.platform_id not in recorded:
+            problems.append(f"{m.item.id}: recorded as {', '.join(recorded)}, but the platform shows "
+                            f"{m.observed.platform_id} for this post")
+    return problems
+
+
+def _failed_item(manifest, state, row, taken):
+    same = [it for it in manifest.items if (it.platform, it.account) == (row.platform, row.account)
+            and it.id not in taken]
+    by_id = [it for it in same if row.platform_id and row.platform_id in state.platform_ids.get(it.id, [])]
+    if len(by_id) == 1:
+        return by_id[0]
+    by_slot = [it for it in same if row.scheduled and _slot(it.scheduled) == _slot(row.scheduled)
+               and row.caption.strip() and caption_status(it, row)]
+    return by_slot[0] if len(by_slot) == 1 else None
+
+
+def evidence(manifest, readings, state, report):
+    read_at = {(r.platform, r.account): iso(r.read_at) if r.read_at else None for r in readings}
+    observations = {}
+    for m in report.matches:
+        if m.item is not None and m.observed is not None and m.how != "ambiguous":
+            o = m.observed
+            observations[m.item.id] = {"status": o.status, "platform_id": o.platform_id, "caption_ok": m.caption_ok,
+                                       "read_at": read_at.get((o.platform, o.account))}
+    for row in report.ghosts:
+        it = _failed_item(manifest, state, row, observations)
+        if it is not None:
+            observations[it.id] = {"status": "failed", "platform_id": row.platform_id,
+                                   "caption_ok": caption_status(it, row),
+                                   "read_at": read_at.get((row.platform, row.account))}
+    unsure = {m.item.id for m in report.ambiguous if m.item is not None}
+    absent = {}
+    for it in manifest.items:
+        if it.id in observations or it.id in unsure:
+            continue
+        covering = [r for r in readings if r.complete and r.read_at and (r.platform, r.account) == (it.platform, it.account)
+                    and r.covers(local_date(it.scheduled, manifest.timezone))]
+        if covering:
+            absent[it.id] = iso(min(r.read_at for r in covering))
+    return observations, absent

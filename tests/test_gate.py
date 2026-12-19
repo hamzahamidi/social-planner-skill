@@ -76,7 +76,7 @@ class GateTests(unittest.TestCase):
         self.assertRefused(lambda: self.next(item_id="nope"), "unknown item nope")
         self.record(self.next(item_id="ig3")["item"])
         self.clock.advance(120)
-        self.assertRefused(lambda: self.next(item_id="ig3"), "ig3 is already verified")
+        self.assertRefused(lambda: self.next(item_id="ig3"), "ig3 is submitted_ok")
         self.assertRefused(lambda: self.next(platform="youtube", item_id="ig4"), "ig4 is on instagram, not youtube")
         self.clock.advance(5 * 24 * 3600)
         self.assertRefused(lambda: self.next(item_id="ig0"), "ig0 was scheduled for a time that has passed")
@@ -101,6 +101,7 @@ class GateTests(unittest.TestCase):
         self.start()
         self.upload_one()
         self.record(self.next()["item"], result="error", code="500")
+        self.apply(gate.unblock(self.state, "owner checked: nothing was saved", "unknown"))
         self.clock.advance(120)
         self.end()
         self.clock.advance(3600)
@@ -190,7 +191,7 @@ class GateTests(unittest.TestCase):
         self.apply(gate.unblock(self.state, "owner deleted it", "caption-mismatch"))
         self.clock.advance(120)
         self.assertRefused(lambda: gate.next_item(self.manifest, self.state, self.clock.now(), item_id=first),
-                           "already uploaded as P1")
+                           "uploaded as P1")
         self.record(first, result="draft-deleted", platform_id="P1", owner_approved=True)
         self.assertEqual(self.next()["item"], first)
 

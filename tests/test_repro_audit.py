@@ -13,6 +13,7 @@ from pathlib import Path
 from social_planner import gate
 from social_planner.cli import main
 from social_planner.gate import Refusal
+from social_planner.lifecycle import fingerprint, item_state
 from social_planner.log import read_log, stamp
 from social_planner.manifest import load_manifest
 from social_planner.media import Probe
@@ -133,22 +134,32 @@ class GateRepro(unittest.TestCase):
         return self.apply(gate.record(self.manifest, self.state, item_id, result, self.clock.now(),
                                       readback=readback, **kw))
 
-    def test_A4_an_uncoded_temporarily_blocked_error_sets_no_block(self):
-        """Expected after the fix: any Meta error that is not classified as safe blocks Meta uploads."""
+    def test_A4_an_uncoded_block_message_restricts_and_an_unknown_error_blocks(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         issued = self.next()
         entry = self.record(issued["item"], "error", code=None, message="You're temporarily blocked")
-        self.assertNotIn("block", entry)
+        self.assertEqual(entry["block"]["kind"], "restriction")
+        self.apply(gate.unblock(self.state, "owner: go on", "restriction"))
         self.clock.advance(120)
-        self.assertEqual(self.next()["cmd"], "next")
+        entry = self.record(self.next()["item"], "error", code="500", message="Something went wrong")
+        self.assertEqual((entry["class"], entry["block"]["kind"]), ("unknown", "unknown"))
+        self.clock.advance(120)
+        with self.assertRaises(Refusal) as caught:
+            self.next()
+        self.assertIn("reconcile", caught.exception.reason)
 
-    def test_A5_an_error_record_reissues_the_same_item(self):
-        """Expected after the fix: an error with an unknown outcome needs reconcile before a retry."""
+    def test_A5_an_error_with_an_unknown_outcome_is_never_reissued(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         self.record(first["item"], "error", code="timeout")
         self.clock.advance(120)
-        self.assertEqual(self.next()["item"], first["item"])
+        with self.assertRaises(Refusal):
+            self.next()
+        self.apply(gate.unblock(self.state, "owner checked the platform", "unknown"))
+        self.assertNotEqual(self.next()["item"], first["item"])
+        with self.assertRaises(Refusal) as caught:
+            gate.next_item(self.manifest, replay(self.entries[:-1]), self.clock.now(), item_id=first["item"])
+        self.assertIn("reconcile", caught.exception.reason)
 
     def test_A6_an_uploaded_item_is_never_issued_again(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
@@ -161,28 +172,31 @@ class GateRepro(unittest.TestCase):
         with self.assertRaises(Refusal):
             gate.next_item(self.manifest, replay(self.entries[:-1]), self.clock.now(), item_id=first["item"])
 
-    def test_A7_verified_stays_verified_after_the_caption_changes(self):
-        """Expected after the fix: verified is bound to a content hash; an edited item shows as changed."""
+    def test_A7_an_item_edited_after_it_was_submitted_shows_as_changed(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         self.record(first["item"], "uploaded", readback="Caption 0")
         items = [item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"New {n}") for n in range(4)]
         edited = load_manifest(write_manifest(self.dir, items))
-        self.assertIn("ig0", self.state.verified)
+        self.assertEqual(item_state(self.state, "ig0", fingerprint(edited.by_id("ig0"))), "changed")
         self.clock.advance(120)
         self.assertNotEqual(gate.next_item(edited, self.state, self.clock.now())["item"], "ig0")
+        with self.assertRaises(Refusal) as caught:
+            gate.next_item(edited, self.state, self.clock.now(), item_id="ig0")
+        self.assertIn("ig0 is changed", caught.exception.reason)
 
-    def test_A7_record_compares_with_the_manifest_of_today_not_the_one_issued(self):
-        """Expected after the fix: next stores a caption hash and record compares against that snapshot."""
+    def test_A7_an_item_edited_between_next_and_record_is_recorded_and_flagged(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         self.next()
         items = [item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"New {n}") for n in range(4)]
         edited = load_manifest(write_manifest(self.dir, items))
-        entry = gate.record(edited, self.state, "ig0", "uploaded", self.clock.now(), readback="New 0")
-        self.assertTrue(entry["matched"])
+        entry = self.apply(gate.record(edited, self.state, "ig0", "uploaded", self.clock.now(), readback="New 0"))
+        self.assertTrue(entry["changed_since_next"])
+        self.assertEqual(len(self.state.meta_uploads), 1)
+        self.assertEqual(item_state(self.state, "ig0"), "changed")
 
-    def test_A8_a_pending_item_found_live_by_an_audit_still_blocks_next(self):
-        """Expected after the fix: reconcile can settle a pending item from evidence."""
+    def test_A8_an_audit_never_settles_a_reservation(self):
+        """reconcile settles it instead: see tests/test_evidence.py."""
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         self.next()
         self.apply({"cmd": "audit", "caption_ok_items": ["ig0"], "live_matches": {"ig0": "123"}})
@@ -190,13 +204,15 @@ class GateRepro(unittest.TestCase):
             self.next()
         self.assertIn("still pending", ctx.exception.reason)
 
-    def test_A9_a_verified_item_later_failed_stays_verified(self):
-        """Expected after the fix: a failed or missing reading moves the item out of verified."""
+    def test_A9_a_verified_item_later_seen_failed_or_gone_leaves_the_done_states(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         self.record(first["item"], "uploaded", readback="Caption 0", platform_id="111")
-        self.apply({"cmd": "audit", "caption_ok_items": [], "live_matches": {}, "summary": {"missing": 1}})
-        self.assertIn("ig0", self.state.verified)
+        self.apply({"cmd": "audit", "observations": {"ig0": {"status": "failed", "platform_id": "111",
+                                                              "caption_ok": True, "read_at": None}}})
+        self.assertEqual(item_state(self.state, "ig0"), "failed")
+        self.clock.advance(120)
+        self.assertNotEqual(self.next()["item"], "ig0")
 
     def test_A14_unblock_must_name_a_restriction(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
@@ -210,12 +226,36 @@ class GateRepro(unittest.TestCase):
         self.apply(gate.unblock(self.state, "owner fixed the caption", "caption-mismatch"))
         self.assertEqual([b["kind"] for b in self.state.blocks], ["restriction"])
 
-    def test_A15_an_error_that_uploaded_nothing_takes_a_24h_slot(self):
-        """Expected after the fix: a refusal by the composer (such as the Facebook link limit) is not an upload."""
+    def test_A15_a_composer_refusal_that_saved_nothing_takes_no_slot(self):
+        self.manifest = load_manifest(write_manifest(self.dir, [item("fb0", platform="facebook", caption="C")]))
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
-        first = self.next()
-        self.record(first["item"], "error", code="fb-link-limit")
+        self.next()
+        link_limit = "You've used all 8 of your Facebook links this month. Your limit resets January 1."
+        entry = self.record("fb0", "error", message=link_limit, outcome="none")
+        self.assertEqual((entry["class"], entry["counts"]), ("composer-refused", False))
+        self.assertEqual(len(self.state.meta_uploads), 0)
+
+    def test_A15_a_composer_refusal_leaves_no_gap_and_no_session_place(self):
+        self.manifest = load_manifest(write_manifest(self.dir, [item("fb0", platform="facebook", caption="C"),
+                                                                item("fb1", platform="facebook", caption="D")]))
+        self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
+        self.next()
+        self.record("fb0", "error", message="You've used all 8 of your Facebook links this month.", outcome="none")
+        self.assertEqual(self.next()["item"], "fb1")
+        self.assertEqual(len(self.state.session_meta_uploads()), 0)
+
+    def test_A15_the_same_refusal_with_an_unknown_outcome_still_counts(self):
+        self.manifest = load_manifest(write_manifest(self.dir, [item("fb0", platform="facebook", caption="C")]))
+        self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
+        self.next()
+        self.record("fb0", "error", message="You've used all 8 of your Facebook links this month.")
         self.assertEqual(len(self.state.meta_uploads), 1)
+
+    def test_A15_an_agent_cannot_make_an_error_looser(self):
+        self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
+        entry = self.record(self.next()["item"], "error", code="1390008", message="saved nothing",
+                            outcome="none", error_class="transient")
+        self.assertEqual((entry["class"], entry["counts"]), ("restriction", True))
 
 
 class ObservationRepro(CliRepro):
@@ -227,26 +267,45 @@ class ObservationRepro(CliRepro):
         self.assertEqual(code, 0, out)
         self.clock.advance(120)
 
-    def test_A11_a_recorded_id_that_no_reading_shows_is_not_reported(self):
-        """Expected after the fix: audit reports a recorded platform id absent from a covering reading."""
+    def test_A11_a_recorded_id_that_the_platform_contradicts_is_reported(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         self.upload("ig0", "Caption 0", platform_id="thumbnail_7781")
         observed = write_json(self.dir, "ig.json", reading("instagram", [
             seen("2026-12-15T19:00", "Caption 0", platform_id="1652663586002373")]))
         _, out, _ = self.run_cli("audit", str(observed))
-        self.assertNotIn("thumbnail_7781", out)
+        self.assertIn("recorded as thumbnail_7781, but the platform shows 1652663586002373", out)
         report = json.loads(self.run_cli("audit", str(observed), "--json")[1])
-        self.assertEqual((report["summary"]["matched"], report["summary"]["caption_problems"]), (1, 0))
+        self.assertEqual(report["summary"]["id_problems"], 1)
 
-    def test_A12_a_two_month_old_reading_audits_without_a_warning(self):
-        """Expected after the fix: audit warns or refuses when read_at is older than the freshness limit."""
+    def test_A12_a_two_month_old_reading_is_flagged_and_cannot_be_applied(self):
+        self.run_cli("session", "start", "--apply", "--new-log")
         old = reading("instagram", [seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(4)])
         old["read_at"] = "2026-10-01T09:00:00+02:00"
         path = str(write_json(self.dir, "old.json", old))
         _, out, _ = self.run_cli("audit", path)
-        self.assertNotIn("2026-10-01", out)
-        report = json.loads(self.run_cli("audit", path, "--json")[1])
-        self.assertEqual((report["summary"]["matched"], report["summary"]["missing"]), (4, 0))
+        self.assertIn("Readings to redo", out)
+        self.assertIn("2026-10-01", out)
+        code, out, _ = self.run_cli("audit", path, "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot be applied", out)
+
+    def test_A12_a_reading_of_another_handle_cannot_be_applied(self):
+        self.run_cli("session", "start", "--apply", "--new-log")
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["accounts"] = {"main": {"handle": "@nextvariable"}}
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        other = reading("instagram", [seen("2026-12-15T19:00", "Caption 0")])
+        other["account_handle"] = "@someoneelse"
+        code, out, _ = self.run_cli("audit", str(write_json(self.dir, "other.json", other)), "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("@someoneelse", out)
+
+    def test_A12_a_reading_without_read_at_cannot_be_applied(self):
+        self.run_cli("session", "start", "--apply", "--new-log")
+        undated = reading("instagram", [seen("2026-12-15T19:00", "Caption 0")])
+        del undated["read_at"]
+        code, out, _ = self.run_cli("audit", str(write_json(self.dir, "undated.json", undated)), "--apply")
+        self.assertIn("no read_at", out)
 
     def test_A12_a_narrower_audit_keeps_live_items_of_other_platforms(self):
         self.run_cli("session", "start", "--apply", "--new-log")
@@ -260,9 +319,7 @@ class ObservationRepro(CliRepro):
         self.assertEqual(code, 1)
         self.assertIn("nothing left", out)
 
-    def test_A12_an_audit_that_no_longer_sees_an_item_reopens_it(self):
-        """Still open until M2: a reading that misses a live post makes next reissue it. Expected after M2:
-        a post seen live stays live until a fresh reading of the full channel shows it gone."""
+    def test_A12_an_audit_that_no_longer_sees_an_item_does_not_reopen_it(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         full = write_json(self.dir, "ig.json", reading("instagram", [
             seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(4)]))
@@ -271,7 +328,7 @@ class ObservationRepro(CliRepro):
             seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(1, 4)]))
         self.run_cli("audit", str(fewer), "--apply")
         code, out, _ = self.run_cli("next", "--apply")
-        self.assertIn("NEXT ig0", out)
+        self.assertIn("nothing left", out)
 
     def test_A13_validate_rejects_nonexistent_and_repeated_local_times(self):
         def check(scheduled):
