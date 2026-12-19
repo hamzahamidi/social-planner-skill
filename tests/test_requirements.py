@@ -67,5 +67,41 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual({f.level for f in stale}, {"warning"})
 
 
+
+class TextLimitTests(unittest.TestCase):
+    def findings(self, **fields):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = load_manifest(write_manifest(tmp, [item("a", **dict({"kind": "post"}, **fields))]))
+            return [f for f in validate(manifest, State(), datetime(2026, 12, 14, tzinfo=timezone.utc), probe=None)
+                    if f.item == "a"]
+
+    def messages(self, **fields):
+        return " | ".join(f.message for f in self.findings(**fields))
+
+    def test_instagram_caption_over_2200_cites_the_entry(self):
+        self.assertIn("caption has 2300 characters, over 2200 (instagram.caption.length_max, official, api path)",
+                      self.messages(caption="a" * 2300))
+        self.assertNotIn("over 2200", self.messages(caption="a" * 2200))
+
+    def test_instagram_hashtags_and_mentions(self):
+        self.assertIn("31 hashtags, over 30", self.messages(caption=" ".join(f"#t{n}" for n in range(31))))
+        self.assertNotIn("hashtags, over", self.messages(caption=" ".join(f"#t{n}" for n in range(30))))
+        self.assertIn("21 mentions, over 20", self.messages(caption=" ".join(f"@u{n}" for n in range(21))))
+
+    def test_youtube_title_and_description(self):
+        out = self.messages(platform="youtube", kind="video", title="t" * 101, caption="a < b")
+        self.assertIn("title has 101 characters, over 100", out)
+        self.assertIn("caption contains < or >", out)
+
+    def test_x_weighted_length_counts_urls_as_23(self):
+        url = "https://example.com/" + "p" * 100
+        self.assertNotIn("weighted", self.messages(platform="x", caption="a" * 257 + url))
+        self.assertIn("281 weighted characters, over 280", self.messages(platform="x", caption="a" * 258 + url))
+        self.assertIn("281 weighted characters", self.messages(platform="x", caption="日" * 140 + "a"))
+
+    def test_api_path_limits_warn_on_the_web_path(self):
+        self.assertEqual({f.level for f in self.findings(caption="a" * 2300) if "2200" in f.message}, {"warning"})
+
+
 if __name__ == "__main__":
     unittest.main()

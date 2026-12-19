@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
-from . import requirements, variety
+from . import requirements, textlimits, variety
 from .lifecycle import DONE, fingerprint, item_state
 from .media import MediaError, sha256
 from .timeutil import local_time_problem
@@ -39,6 +39,8 @@ def validate(manifest, state, now: datetime, probe) -> list:
             add("error", it, "caption is empty")
         if it.link and not it.is_story and it.link not in it.caption:
             add("warning", it, f"caption does not contain the link {it.link}")
+        for level, message in text_findings(it):
+            add(level, it, message)
         confirmed = item_state(state, it.id, fingerprint(it)) in DONE
         if it.scheduled < now and not confirmed:
             add("warning", it, f"scheduled {it.scheduled.isoformat()} is in the past and neither the log nor the last audit confirms it")
@@ -70,3 +72,32 @@ def validate(manifest, state, now: datetime, probe) -> list:
             source = f" ({entry.cite()})" if entry else " (manifest rule)"
             add("warning", it, f"{info.duration_s:.1f} s is over the {limit} s limit for a {it.platform} {it.kind}{source}")
     return findings
+
+
+TEXT_CHECKS = (
+    ("caption_length_max", "caption", len, "characters"),
+    ("hashtags_max", "caption", textlimits.hashtags, "hashtags"),
+    ("mentions_max", "caption", textlimits.mentions, "mentions"),
+    ("title_length_max", "title", len, "characters"),
+    ("description_length_max", "caption", len, "characters"),
+    ("weighted_length_max", "caption", textlimits.x_weighted_length, "weighted characters"),
+)
+
+
+def level_of(entry) -> str:
+    return "error" if entry.blocks_web else "warning"
+
+
+def text_findings(it) -> list:
+    found = []
+    for check, field_name, measure, unit in TEXT_CHECKS:
+        entry = requirements.find(check, it.platform)
+        text = getattr(it, field_name) or ""
+        if entry is None or not text:
+            continue
+        count = measure(text)
+        if count > entry.value:
+            found.append((level_of(entry), f"{field_name} has {count} {unit}, over {entry.value} ({entry.cite()})"))
+        if it.platform == "youtube" and ("<" in text or ">" in text):
+            found.append((level_of(entry), f"{field_name} contains < or >, which YouTube refuses ({entry.cite()})"))
+    return found
