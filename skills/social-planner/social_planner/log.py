@@ -17,27 +17,50 @@ def log_path(manifest) -> Path:
     return Path(manifest.path).parent / LOG_NAME
 
 
+class TornTail(LogError):
+    def __init__(self, path, entries, fragment):
+        self.entries = entries
+        self.fragment = fragment
+        super().__init__(
+            f"{path}: the last line is an incomplete write ({fragment[:80]!r}). "
+            "Read-only commands still work. Ask the owner before moving that fragment out of the log."
+        )
+
+
 def read_log(path: Path) -> list:
     path = Path(path)
     if not path.exists():
         return []
     entries = []
-    with path.open(encoding="utf-8") as fh:
-        for number, line in enumerate(fh, start=1):
-            if not line.strip():
-                continue
-            try:
-                entry = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise LogError(f"{path}: line {number} is not valid JSON ({exc.msg}); fix or move that line, never delete the log")
-            if not isinstance(entry, dict) or "cmd" not in entry:
-                raise LogError(f"{path}: line {number} is not a planner entry")
-            try:
-                datetime.fromisoformat(entry["ts"])
-            except (KeyError, TypeError, ValueError):
-                raise LogError(f"{path}: line {number} has no valid ts; fix or move that line, never delete the log")
-            entries.append(entry)
+    text = path.read_text(encoding="utf-8")
+    lines = text.split("\n")
+    last = len(lines)
+    for number, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError as exc:
+            if number == last:
+                raise TornTail(path, entries, line)
+            raise LogError(f"{path}: line {number} is not valid JSON ({exc.msg}); fix or move that line, never delete the log")
+        if not isinstance(entry, dict) or "cmd" not in entry:
+            raise LogError(f"{path}: line {number} is not a planner entry")
+        try:
+            datetime.fromisoformat(entry["ts"])
+        except (KeyError, TypeError, ValueError):
+            raise LogError(f"{path}: line {number} has no valid ts; fix or move that line, never delete the log")
+        entries.append(entry)
     return entries
+
+
+def _ends_with_newline(path: Path) -> bool:
+    with path.open("rb") as fh:
+        fh.seek(0, os.SEEK_END)
+        if fh.tell() == 0:
+            return True
+        fh.seek(-1, os.SEEK_END)
+        return fh.read(1) == b"\n"
 
 
 def stamp(entry: dict, now: datetime) -> dict:
@@ -48,8 +71,10 @@ def stamp(entry: dict, now: datetime) -> dict:
 
 def append(path: Path, entry: dict, now: datetime) -> dict:
     stamped = stamp(entry, now)
-    with Path(path).open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(stamped, ensure_ascii=False) + "\n")
+    path = Path(path)
+    lead = "" if not path.exists() or _ends_with_newline(path) else "\n"
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(lead + json.dumps(stamped, ensure_ascii=False) + "\n")
         fh.flush()
         os.fsync(fh.fileno())
     return stamped

@@ -73,24 +73,24 @@ class CliRepro(unittest.TestCase):
         self.assertEqual(self.run_cli("record", "ig1", "--result", "uploaded", "--caption-readback", "C1",
                                       "--apply")[0], 0)
 
-    def test_A2_a_torn_last_line_stops_every_command_including_status(self):
-        """Expected after the fix: read-only commands report the torn tail; doctor can quarantine it."""
+    def test_A2_a_torn_last_line_warns_on_reads_and_stops_writes(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         with self.log.open("a", encoding="utf-8") as fh:
             fh.write('{"ts": "2026-12-14T10:00:05+01:00", "cmd": "ne')
-        code, _, err = self.run_cli("status")
+        code, out, err = self.run_cli("status")
+        self.assertEqual(code, 0)
+        self.assertIn("incomplete write", err)
+        self.assertIn("Session: s", out)
+        code, _, err = self.run_cli("next", "--apply")
         self.assertEqual(code, 2)
-        self.assertIn("is not valid JSON", err)
+        self.assertIn("incomplete write", err)
 
-    def test_A2_append_after_a_missing_newline_glues_two_entries(self):
-        """Expected after the fix: append starts on a new line whatever the file ends with."""
+    def test_A2_append_after_a_missing_newline_starts_a_new_line(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         self.log.write_text(self.log.read_text(encoding="utf-8").rstrip("\n"), encoding="utf-8")
         self.clock.advance(5)
         self.run_cli("next", "--apply")
-        code, _, err = self.run_cli("status")
-        self.assertEqual(code, 2)
-        self.assertIn("line 1 is not valid JSON", err)
+        self.assertEqual([e["cmd"] for e in read_log(self.log)], ["session-start", "next"])
 
     def test_A3_a_second_manifest_folder_gets_a_fresh_meta_budget(self):
         """Expected after the fix: the 24 h count is per Meta login, whatever the manifest."""

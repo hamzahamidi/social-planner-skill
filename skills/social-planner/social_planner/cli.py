@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from . import __version__, gate, render, variety
 from .audit import run_audit
 from .drafts import run_drafts
-from .log import LogError, append, log_path, read_log, stamp
+from .log import LogError, TornTail, append, log_path, read_log, stamp
 from .manifest import ManifestError, load_manifest
 from .match import match
 from .media import MediaError, Probe, ffprobe
@@ -83,7 +83,12 @@ class Context:
         self.clock = clock
         self.manifest = load_manifest(args.manifest)
         self.log = log_path(self.manifest)
-        self.entries = read_log(self.log)
+        self.torn = None
+        try:
+            self.entries = read_log(self.log)
+        except TornTail as torn:
+            self.torn = torn
+            self.entries = torn.entries
         self.state = replay(self.entries)
         self.probe = probe
 
@@ -279,6 +284,10 @@ def main(argv=None, clock=None, probe=None) -> int:
     clock = clock or SystemClock()
     try:
         ctx = Context(args, clock, probe or ffprobe)
+        if ctx.torn:
+            if args.apply and args.command in LOG_WRITING:
+                raise ctx.torn
+            print(f"WARNING: {ctx.torn}", file=sys.stderr)
         if args.apply and args.command in LOG_WRITING and not ctx.log.exists() and not args.new_log:
             raise gate.Refusal(
                 f"no log at {ctx.log}; uploads must be counted in the existing log. "
