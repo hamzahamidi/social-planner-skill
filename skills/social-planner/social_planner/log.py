@@ -32,6 +32,10 @@ def read_log(path: Path) -> list:
                 raise LogError(f"{path}: line {number} is not valid JSON ({exc.msg}); fix or move that line, never delete the log")
             if not isinstance(entry, dict) or "cmd" not in entry:
                 raise LogError(f"{path}: line {number} is not a planner entry")
+            try:
+                datetime.fromisoformat(entry["ts"])
+            except (KeyError, TypeError, ValueError):
+                raise LogError(f"{path}: line {number} has no valid ts; fix or move that line, never delete the log")
             entries.append(entry)
     return entries
 

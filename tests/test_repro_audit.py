@@ -107,12 +107,12 @@ class CliRepro(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("NEXT b", out)
 
-    def test_A10_log_entry_without_ts_is_a_traceback(self):
-        """Expected after the fix: exit 2 with the line number, like any other bad line."""
+    def test_A10_log_entry_without_ts_exits_2_with_the_line(self):
         self.log.write_text('{"cmd": "record", "item": "ig0", "platform": "instagram", "result": "error"}\n',
                             encoding="utf-8")
-        with self.assertRaises(KeyError):
-            self.run_cli("status")
+        code, _, err = self.run_cli("status")
+        self.assertEqual(code, 2)
+        self.assertIn("line 1 has no valid ts", err)
 
 
 class GateRepro(unittest.TestCase):
