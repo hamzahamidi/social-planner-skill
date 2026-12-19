@@ -255,8 +255,7 @@ class ObservationRepro(CliRepro):
         report = json.loads(self.run_cli("audit", path, "--json")[1])
         self.assertEqual((report["summary"]["matched"], report["summary"]["missing"]), (4, 0))
 
-    def test_A12_a_narrower_audit_drops_live_items_and_next_reissues_them(self):
-        """Expected after the fix: live evidence is kept per item, not replaced by the latest audit."""
+    def test_A12_a_narrower_audit_keeps_live_items_of_other_platforms(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         full = write_json(self.dir, "ig.json", reading("instagram", [
             seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(4)]))
@@ -265,7 +264,18 @@ class ObservationRepro(CliRepro):
         other = write_json(self.dir, "yt.json", reading("youtube", []))
         self.run_cli("audit", str(other), "--apply")
         code, out, _ = self.run_cli("next", "--apply")
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 1)
+        self.assertIn("nothing left", out)
+
+    def test_A12_an_audit_that_no_longer_sees_an_item_reopens_it(self):
+        self.run_cli("session", "start", "--apply", "--new-log")
+        full = write_json(self.dir, "ig.json", reading("instagram", [
+            seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(4)]))
+        self.run_cli("audit", str(full), "--apply")
+        fewer = write_json(self.dir, "ig2.json", reading("instagram", [
+            seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(1, 4)]))
+        self.run_cli("audit", str(fewer), "--apply")
+        code, out, _ = self.run_cli("next", "--apply")
         self.assertIn("NEXT ig0", out)
 
     def test_A13_validate_rejects_nonexistent_and_repeated_local_times(self):

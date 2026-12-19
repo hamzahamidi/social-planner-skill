@@ -65,7 +65,7 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
     mismatch = _block(state, "caption-mismatch")
     if mismatch:
         raise Refusal(f"blocked: caption-mismatch on {mismatch.get('item')}; fix the caption and record caption-fixed")
-    live_ok = set((state.last_audit or {}).get("caption_ok_items", []))
+    live_ok = set(state.live_ok)
     if item_id is not None:
         chosen = _named_item(manifest, state, now, platform, item_id, live_ok)
     else:

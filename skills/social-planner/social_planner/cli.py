@@ -131,11 +131,14 @@ def _validate(ctx):
 
 
 def _audit(ctx):
-    report = run_audit(ctx.manifest, ctx.readings(), ctx.state, ctx.durations(), ctx.clock.now())
+    readings = ctx.readings()
+    report = run_audit(ctx.manifest, readings, ctx.state, ctx.durations(), ctx.clock.now())
     ctx.emit(render.audit_text(report), render.audit_json(report))
     if ctx.args.apply:
         entry = {"cmd": "audit", "files": list(ctx.args.observed), "summary": report.summary(),
-                 "live_matches": report.live_matches(), "caption_ok_items": report.caption_ok_items()}
+                 "live_matches": report.live_matches(), "caption_ok_items": report.caption_ok_items(),
+                 "covered_items": sorted({m.item.id for m in report.matches if m.item is not None}),
+                 "channels_read": sorted({(r.platform, r.account) for r in readings})}
         if report.other_posts:
             entry["other_posts"] = variety.to_log(report.other_posts)
         append(ctx.log, entry, ctx.clock.now())

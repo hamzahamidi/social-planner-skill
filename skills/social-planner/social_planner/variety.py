@@ -136,7 +136,7 @@ def without_topic(posts, rules) -> list:
 
 def warnings_for(item, manifest, state) -> list:
     """Rules the item breaks, counting the other live posts seen by the last applied audit."""
-    others = from_log((state.last_audit or {}).get("other_posts", []), manifest.timezone)
+    others = from_log([p for posts in state.other_posts.values() for p in posts], manifest.timezone)
     found = check(planned_posts(manifest) + others, manifest.rules, manifest.timezone)
     return [v.message for v in found if item.id in v.posts]
 
