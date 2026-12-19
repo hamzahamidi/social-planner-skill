@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 
+from .lifecycle import error_state
 from .model import META_PLATFORMS
 
 
@@ -19,6 +20,7 @@ class State:
     live_ok: dict = field(default_factory=dict)
     other_posts: dict = field(default_factory=dict)
     login_pending: Optional[dict] = None
+    items: dict = field(default_factory=dict)
     unknown_safety: list = field(default_factory=list)
 
     def session_meta_uploads(self) -> list:
@@ -29,6 +31,13 @@ class State:
 
 def _ts(entry) -> datetime:
     return datetime.fromisoformat(entry["ts"])
+
+
+def _move(state: State, item: str, to: str, entry: dict, **extra) -> None:
+    row = state.items.setdefault(item, {})
+    row.update(extra)
+    row["state"] = to
+    row["since"] = entry["ts"]
 
 
 def _apply_record(state: State, entry: dict) -> None:
@@ -49,6 +58,11 @@ def _apply_record(state: State, entry: dict) -> None:
         })
     if result == "uploaded":
         state.uploaded.setdefault(item, set()).add(entry.get("platform_id") or "?")
+        _move(state, item, "submitted_ok" if entry.get("matched") else "caption_mismatch", entry)
+    if result == "caption-fixed" and entry.get("matched"):
+        _move(state, item, "submitted_ok", entry)
+    if result == "error":
+        _move(state, item, error_state(entry), entry)
     if result in ("uploaded", "caption-fixed") and entry.get("matched"):
         state.verified[item] = {"platform_id": entry.get("platform_id"), "ts": entry["ts"]}
         state.blocks = [b for b in state.blocks if not (b["kind"] == "caption-mismatch" and b.get("item") == item)]
@@ -56,6 +70,7 @@ def _apply_record(state: State, entry: dict) -> None:
         state.uploaded[item].discard(entry.get("platform_id"))
         if not state.uploaded[item]:
             del state.uploaded[item]
+            _move(state, item, "planned", entry)
     if result == "draft-deleted":
         state.deleted_drafts.append({"item": item, "platform_id": entry.get("platform_id"), "ts": entry["ts"]})
     if entry.get("block"):
@@ -75,6 +90,9 @@ def _apply_audit(state: State, entry: dict) -> None:
     else:
         for item in ok:
             state.live_ok[item] = entry["ts"]
+    for item in ok:
+        if state.items.get(item, {}).get("state", "planned") in ("planned", "ready", "submitted_ok"):
+            _move(state, item, "scheduled_seen", entry)
     posts = entry.get("other_posts", [])
     if "channels_read" in entry:
         for platform, account in entry["channels_read"]:
@@ -103,6 +121,7 @@ def replay(entries: list) -> State:
         elif cmd == "session-end":
             state.session = None
         elif cmd == "next":
+            _move(state, entry["item"], "reserved", entry)
             state.pending = {"item": entry["item"], "platform": entry["platform"], "issued": _ts(entry),
                              "op": entry.get("op"), "lease_until": entry.get("lease_until"),
                              "manifest": entry.get("manifest")}

@@ -147,8 +147,7 @@ class GateRepro(unittest.TestCase):
             self.next()
         self.assertIn("reconcile", caught.exception.reason)
 
-    def test_A5_an_error_record_reissues_the_same_item(self):
-        """Expected after the fix: an error with an unknown outcome needs reconcile before a retry."""
+    def test_A5_an_error_with_an_unknown_outcome_is_never_reissued(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         self.record(first["item"], "error", code="timeout")
@@ -156,7 +155,10 @@ class GateRepro(unittest.TestCase):
         with self.assertRaises(Refusal):
             self.next()
         self.apply(gate.unblock(self.state, "owner checked the platform", "unknown"))
-        self.assertEqual(self.next()["item"], first["item"])
+        self.assertNotEqual(self.next()["item"], first["item"])
+        with self.assertRaises(Refusal) as caught:
+            gate.next_item(self.manifest, replay(self.entries[:-1]), self.clock.now(), item_id=first["item"])
+        self.assertIn("reconcile", caught.exception.reason)
 
     def test_A6_an_uploaded_item_is_never_issued_again(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
@@ -283,9 +285,7 @@ class ObservationRepro(CliRepro):
         self.assertEqual(code, 1)
         self.assertIn("nothing left", out)
 
-    def test_A12_an_audit_that_no_longer_sees_an_item_reopens_it(self):
-        """Still open until M2: a reading that misses a live post makes next reissue it. Expected after M2:
-        a post seen live stays live until a fresh reading of the full channel shows it gone."""
+    def test_A12_an_audit_that_no_longer_sees_an_item_does_not_reopen_it(self):
         self.run_cli("session", "start", "--apply", "--new-log")
         full = write_json(self.dir, "ig.json", reading("instagram", [
             seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(4)]))
@@ -294,7 +294,7 @@ class ObservationRepro(CliRepro):
             seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(1, 4)]))
         self.run_cli("audit", str(fewer), "--apply")
         code, out, _ = self.run_cli("next", "--apply")
-        self.assertIn("NEXT ig0", out)
+        self.assertIn("nothing left", out)
 
     def test_A13_validate_rejects_nonexistent_and_repeated_local_times(self):
         def check(scheduled):

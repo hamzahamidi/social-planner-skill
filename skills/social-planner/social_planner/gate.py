@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from . import errors
 from .captions import compare, looks_truncated
+from .lifecycle import NEXT_STEP, issuable, item_state
 from .state import last_upload
 from .timeutil import iso
 
@@ -82,15 +83,12 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
     mismatch = _block(state, "caption-mismatch")
     if mismatch:
         raise Refusal(f"blocked: caption-mismatch on {mismatch.get('item')}; fix the caption and record caption-fixed")
-    live_ok = set(state.live_ok)
     if item_id is not None:
-        chosen = _named_item(manifest, state, now, platform, item_id, live_ok)
+        chosen = _named_item(manifest, state, now, platform, item_id)
     else:
         candidates = [
             it for it in sorted(manifest.items, key=lambda i: i.scheduled)
-            if it.id not in state.verified and it.id not in state.uploaded and it.id not in live_ok
-            and it.scheduled > now
-            and (platform is None or it.platform == platform)
+            if issuable(state, it.id) and it.scheduled > now and (platform is None or it.platform == platform)
         ]
         if not candidates:
             raise Refusal("nothing left to upload")
@@ -104,18 +102,18 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
     return {"cmd": "next", "item": chosen.id, "platform": chosen.platform}
 
 
-def _named_item(manifest, state, now, platform, item_id, live_ok):
+def _named_item(manifest, state, now, platform, item_id):
     chosen = next((it for it in manifest.items if it.id == item_id), None)
     if chosen is None:
         raise Refusal(f"unknown item {item_id}")
-    if chosen.id in state.verified or chosen.id in live_ok:
-        raise Refusal(f"{item_id} is already verified")
-    if chosen.id in state.uploaded:
-        ids = ", ".join(sorted(state.uploaded[chosen.id]))
-        raise Refusal(
-            f"{item_id} was already uploaded as {ids}; never upload it again. Fix the caption and record "
-            "caption-fixed, or, once the owner has deleted that post, record draft-deleted with its platform id "
-            "and --owner-approved")
+    current = item_state(state, chosen.id)
+    if not issuable(state, chosen.id):
+        reason = f"{item_id} is {current}; next step: {NEXT_STEP.get(current, 'tell the owner')}"
+        if chosen.id in state.uploaded:
+            ids = ", ".join(sorted(state.uploaded[chosen.id]))
+            reason += (f". It was uploaded as {ids}: never upload it again. Once the owner has deleted that post, "
+                       "record draft-deleted with its platform id and --owner-approved")
+        raise Refusal(reason)
     if platform is not None and chosen.platform != platform:
         raise Refusal(f"{item_id} is on {chosen.platform}, not {platform}")
     if chosen.scheduled <= now:
