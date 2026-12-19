@@ -30,6 +30,9 @@ def validate(manifest, state, now: datetime, probe) -> list:
     for item_id in variety.without_topic(posts, manifest.rules):
         add("warning", manifest.by_id(item_id), "no topic, so the variety rules cannot count it")
 
+    if manifest.rules.approval == "none":
+        add("warning", None, 'rules.approval is "none", so next uploads items the owner never approved; set it to '
+                             '"hash" and use plan and approve. "hash" becomes the default in the next minor release')
     for level, message in link_findings(manifest):
         add(level, None, message)
     hashes = {}

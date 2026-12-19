@@ -60,6 +60,8 @@ def _load_rules(raw, problems):
         else:
             setattr(rules, key, value)
     _check_variety_rules(rules, problems)
+    if rules.approval not in ("none", "hash"):
+        problems.append('rules: approval must be "none" or "hash"')
     quota = rules.link_quota
     if not isinstance(quota, dict) or any(
             p not in ("facebook", "instagram") or isinstance(n, bool) or not isinstance(n, int) or n < 0

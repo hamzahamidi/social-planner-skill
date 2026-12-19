@@ -12,6 +12,7 @@ class State:
     pending: Optional[dict] = None
     meta_uploads: list = field(default_factory=list)
     paused: Optional[dict] = None
+    approved: dict = field(default_factory=dict)
     verified: dict = field(default_factory=dict)
     uploaded: dict = field(default_factory=dict)
     platform_ids: dict = field(default_factory=dict)
@@ -145,7 +146,7 @@ def _apply_observations(state: State, entry: dict) -> None:
 
 
 KNOWN = {"session-start", "session-end", "next", "record", "unblock", "audit", "refused", "drafts", "migrated",
-         "lock-broken", "repaired", "reconcile", "retry"}
+         "lock-broken", "repaired", "reconcile", "retry", "approve"}
 
 RECONCILED = {"found_ok": "submitted_ok", "found_mismatch": "caption_mismatch", "failed": "failed",
               "absent": "absent"}
@@ -191,6 +192,9 @@ def replay(entries: list) -> State:
                              "manifest": entry.get("manifest"), "fp": entry.get("fp")}
         elif cmd == "record":
             _apply_record(state, entry)
+        elif cmd == "approve":
+            for item, signed in entry["items"].items():
+                state.approved[item] = dict(signed, by=entry["by"], hash=entry["hash"])
         elif cmd == "reconcile":
             _apply_reconcile(state, entry)
         elif cmd == "retry":

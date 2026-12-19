@@ -5,7 +5,7 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import __version__, gate, render, requirements, store, variety
+from . import __version__, approval, gate, render, requirements, store, variety
 from .audit import _failed_item, evidence, run_audit
 from .drafts import run_drafts
 from .log import SCHEMA, LogError, TornTail, append, log_path, read_log, stamp
@@ -48,7 +48,7 @@ EFFECTS = {
     "validate": "read", "audit": "write", "drafts": "write", "stories": "read", "mix": "read",
     "session": "write", "next": "write", "record": "write", "unblock": "write", "status": "read", "log": "read",
     "doctor": "destructive", "reconcile": "write", "retry": "write", "requirements": "read",
-    "pause": "write", "resume": "write", "commands": "read",
+    "pause": "write", "resume": "write", "commands": "read", "plan": "read", "approve": "write",
 }
 
 
@@ -66,6 +66,10 @@ def build_parser():
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
     sub.add_parser("commands", parents=[common], help="list every command with its effect")
+    sub.add_parser("plan", parents=[common], help="the items next would issue, in order, with the plan hash")
+    p = sub.add_parser("approve", parents=[common], help="record that the owner approved the plan they were shown")
+    p.add_argument("--hash", required=True, dest="plan_hash", help="the hash plan printed")
+    p.add_argument("--by", required=True, help="the owner's name")
     for name, text in (("pause", "stop next for every manifest in the planner home"),
                        ("resume", "lift a pause, on the owner's word")):
         p = sub.add_parser(name, parents=[common], help=text)
@@ -505,6 +509,41 @@ def _migrate(ctx, now):
     return 0
 
 
+def _plan(ctx):
+    shown = approval.plan(ctx.manifest, ctx.state, ctx.clock.now())
+    tz = ctx.manifest.timezone
+    lines = [f"Plan {shown['hash']}: {len(shown['items'])} items to upload (approval: {ctx.manifest.rules.approval})"]
+    for row in shown["items"]:
+        it = ctx.manifest.by_id(row["item"])
+        extra = (f", expires {it.expires.astimezone(tz):%Y-%m-%d %H:%M}" if it.expires else "") + (
+            ", has a link" if it.link else "")
+        lines.append(f"  {it.id}: {it.platform} {it.kind} for {it.scheduled.astimezone(tz):%Y-%m-%d %H:%M}{extra}")
+        lines.append(f"    caption: {it.caption[:120]}{'...' if len(it.caption) > 120 else ''}")
+    for n, session in enumerate(shown["meta_sessions"], 1):
+        lines.append(f"Meta session {n}: {', '.join(session)}")
+    r = shown["rules"]
+    lines.append(f"Meta pacing: {r['meta_uploads_per_session']} per session, {r['meta_gap_seconds']} s apart, "
+                 f"{r['meta_uploads_per_24h']} per 24 h, {r['meta_session_break_minutes']} min between sessions")
+    lines.append(f"To approve exactly this plan, the owner runs: approve --hash {shown['hash']} --by <name> --apply")
+    ctx.emit("\n".join(lines), shown)
+    return 0
+
+
+def _approve(ctx):
+    if not ctx.args.by.strip():
+        raise gate.Refusal("--by needs the owner's name")
+    shown = approval.plan(ctx.manifest, ctx.state, ctx.clock.now())
+    if ctx.args.plan_hash != shown["hash"]:
+        raise gate.Refusal(f"the plan is now {shown['hash']}, not {ctx.args.plan_hash}: something changed since it "
+                           "was shown; run plan and show the owner again")
+    entry = {"cmd": "approve", "by": ctx.args.by.strip(), "hash": shown["hash"],
+             "items": {r["item"]: {"fp": r["fp"], "render": r["render"]} for r in shown["items"]}}
+    written = ctx.write(entry)
+    if ctx.args.apply:
+        ctx.emit(f"Approved plan {shown['hash']} ({len(shown['items'])} items) by {entry['by']}", written)
+    return 0
+
+
 def _requirements(ctx):
     entries = requirements.registry()
     if ctx.args.markdown:
@@ -591,9 +630,9 @@ def _log(ctx):
 COMMANDS = {
     "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log, "doctor": _doctor,
-    "reconcile": _reconcile, "retry": _retry, "requirements": _requirements,
+    "reconcile": _reconcile, "retry": _retry, "plan": _plan, "approve": _approve, "requirements": _requirements,
 }
-STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry"}
+STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry", "approve"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}
 
 

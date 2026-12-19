@@ -1,7 +1,7 @@
 import math
 from datetime import timedelta
 
-from . import errors, requirements
+from . import approval, errors, requirements
 from .captions import compare, looks_truncated
 from .lifecycle import NEXT_STEP, fingerprint, issuable, item_state
 from .state import last_upload
@@ -118,6 +118,9 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
                           "that upload must be recorded first")
         _check_meta(state, manifest.rules, now)
         _check_link_quota(manifest, state, chosen, now)
+    refusal = approval.check(manifest, state, chosen)
+    if refusal:
+        raise Refusal(refusal)
     return {"cmd": "next", "item": chosen.id, "platform": chosen.platform, "fp": fingerprint(chosen)}
 
 
