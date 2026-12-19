@@ -501,6 +501,11 @@ def _reconcile(ctx):
         raise gate.Refusal("reconcile needs fresh readings: " + "; ".join(problems))
     targets = [it for it in ctx.manifest.items if item_state(ctx.state, it.id) in ("reserved", "unknown")]
     if not targets:
+        held = [b.get("item") for b in ctx.state.blocks if b["kind"] == "unknown"]
+        if held:
+            raise gate.Refusal(f"nothing to reconcile: the unknown block on {', '.join(map(str, held))} came with "
+                               "--outcome none, so no upload is in doubt; tell the owner the error and run "
+                               "unblock --kind unknown with their reason")
         raise gate.Refusal("nothing to reconcile: no item is reserved or unknown")
     found = match(ctx.manifest, readings, ctx.state, ctx.durations())
     matches = {m.item.id: m for m in found if m.item is not None and m.observed is not None and m.how != "ambiguous"}

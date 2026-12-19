@@ -66,6 +66,19 @@ class EvidenceTests(unittest.TestCase):
         self.audit([seen("2026-12-15T19:00", "Caption 0 with a typo", platform_id="555")])
         self.assertEqual(self.states()["ig0"], "caption_mismatch")
         self.assertIn("NEXT ig1", self.run_cli("next", "--apply")[1])
+        code, out, _ = self.run_cli("record", "ig0", "--result", "caption-fixed", "--caption-readback", "Caption 0",
+                                    "--apply")
+        self.assertEqual(code, 0, out)
+
+    def test_deleting_a_render_after_upload_changes_nothing(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        render = self.dir / "ig0.mp4"
+        render.write_bytes(b"x" * 10)
+        data["items"][0]["render"] = str(render)
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        self.upload("ig0", "Caption 0", "111")
+        render.unlink()
+        self.assertEqual(self.states()["ig0"], "submitted_ok")
 
     def test_a_published_row_moves_the_item_to_published_seen(self):
         self.upload("ig0", "Caption 0", "111")
@@ -151,6 +164,15 @@ class ReconcileTests(EvidenceTests):
                                  seen("2026-12-15T19:00", "", duration_s=None)])
         self.assertEqual(self.run_cli("reconcile", path, "--apply")[0], 1)
         self.assertEqual(self.status()["states"]["ig0"], "reserved")
+
+    def test_an_unknown_block_without_doubt_points_to_unblock(self):
+        op = op_of(self.run_cli("next", "--apply")[1])
+        self.run_cli("record", "ig0", "--result", "error", "--message", "odd banner", "--outcome", "none",
+                     "--op", op, "--apply")
+        path = self.reading_now([seen("2026-12-16T19:00", "Caption 1")])
+        code, out, _ = self.run_cli("reconcile", path, "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("unblock --kind unknown", out)
 
     def test_a_stale_reading_is_refused(self):
         self.run_cli("next", "--apply")

@@ -235,6 +235,15 @@ class GateRepro(unittest.TestCase):
         self.assertEqual((entry["class"], entry["counts"]), ("composer-refused", False))
         self.assertEqual(len(self.state.meta_uploads), 0)
 
+    def test_A15_a_composer_refusal_leaves_no_gap_and_no_session_place(self):
+        self.manifest = load_manifest(write_manifest(self.dir, [item("fb0", platform="facebook", caption="C"),
+                                                                item("fb1", platform="facebook", caption="D")]))
+        self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
+        self.next()
+        self.record("fb0", "error", message="You've used all 8 of your Facebook links this month.", outcome="none")
+        self.assertEqual(self.next()["item"], "fb1")
+        self.assertEqual(len(self.state.session_meta_uploads()), 0)
+
     def test_A15_the_same_refusal_with_an_unknown_outcome_still_counts(self):
         self.manifest = load_manifest(write_manifest(self.dir, [item("fb0", platform="facebook", caption="C")]))
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))

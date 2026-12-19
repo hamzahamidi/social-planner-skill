@@ -156,7 +156,7 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
         entry["op"] = op
     if result == "uploaded" and state.pending and state.pending.get("fp") and state.pending["fp"] != entry["fp"]:
         entry["changed_since_next"] = True
-    if result == "caption-fixed" and not any(
+    if result == "caption-fixed" and item_state(state, item.id) != "caption_mismatch" and not any(
         b["kind"] == "caption-mismatch" and b.get("item") == item.id for b in state.blocks
     ):
         raise Refusal(f"no caption-mismatch block on {item.id}; caption-fixed only clears a recorded mismatch")

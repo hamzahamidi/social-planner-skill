@@ -66,7 +66,7 @@ An empty day is not a reason to post whatever is left over. If one topic has no 
 5. **Stories.** Run `stories`. Plan one or two a week. A Story with a link sticker is posted by hand, because the Instagram API cannot add link stickers. Tell the owner which ones those are.
 6. **Status.** At any time, `status` shows the session, the blocks, the pending item, a count per item state, when the next Meta upload is allowed, and each item that needs attention with the step that resolves it.
 
-Meta defaults: 3 uploads per session, 120 s apart, 10 per rolling 24 h across all sessions, and 60 minutes between sessions. Error records count toward these limits. Sessions never end on their own: run `session end --apply` when you stop.
+Meta defaults: 3 uploads per session, 120 s apart, 10 per rolling 24 h across all sessions, and 60 minutes between sessions. Error records count toward these limits, except a composer refusal the error table knows (Facebook's monthly link limit) recorded with `--outcome none`: no upload happened, so it takes no slot, no 120 s gap and no session place. Sessions never end on their own: run `session end --apply` when you stop.
 
 These limits belong to the Meta login, not to the manifest. Every manifest whose accounts name the same login (or name none, and share `meta-default`) shares one session, one reservation, one 24 h count and one restriction. A reservation does not expire: after 30 minutes `status` says to look at the platform before recording, and the item still counts until it is recorded.
 

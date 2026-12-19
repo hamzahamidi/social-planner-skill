@@ -31,9 +31,8 @@ def error_state(entry: dict) -> str:
 
 
 def fingerprint(item) -> str:
-    size = item.render.stat().st_size if item.render and item.render.exists() else None
     parts = [item.platform, item.account, item.kind, item.caption, item.title, item.scheduled.isoformat(),
-             item.render.name if item.render else None, size]
+             item.render.name if item.render else None]
     return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
 
