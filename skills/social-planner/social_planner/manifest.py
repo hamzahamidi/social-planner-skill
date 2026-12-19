@@ -144,8 +144,10 @@ def load_manifest(path: Path) -> Manifest:
         seen.add(it.id)
     if problems:
         raise ManifestError(problems)
+    handles = {name: spec["handle"] for name, spec in (data.get("accounts") or {}).items()
+               if isinstance(spec, dict) and spec.get("handle")}
     return Manifest(path=path, timezone=tz, rules=rules, items=items, meta_login=login,
-                    login_declared=login != DEFAULT_LOGIN)
+                    login_declared=login != DEFAULT_LOGIN, handles=handles)
 
 
 def _meta_login(accounts, items, problems):
@@ -154,10 +156,10 @@ def _meta_login(accounts, items, problems):
         problems.append("accounts must be an object keyed by account name")
         return DEFAULT_LOGIN
     for name, spec in accounts.items():
-        if not isinstance(spec, dict) or set(spec) - {"login"}:
-            problems.append(f"accounts.{name} may only hold login")
+        if not isinstance(spec, dict) or set(spec) - {"login", "handle"}:
+            problems.append(f"accounts.{name} may only hold login and handle")
             continue
-        if not LOGIN_PATTERN.match(str(spec.get("login", ""))):
+        if "login" in spec and not LOGIN_PATTERN.match(str(spec["login"])):
             problems.append(f"accounts.{name}.login must be lower case letters, digits, dots, dashes or underscores")
     logins = {(accounts.get(it.account) or {}).get("login", DEFAULT_LOGIN) for it in items if it.is_meta}
     if len(logins) > 1:

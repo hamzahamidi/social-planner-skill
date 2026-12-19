@@ -267,15 +267,35 @@ class ObservationRepro(CliRepro):
         report = json.loads(self.run_cli("audit", str(observed), "--json")[1])
         self.assertEqual((report["summary"]["matched"], report["summary"]["caption_problems"]), (1, 0))
 
-    def test_A12_a_two_month_old_reading_audits_without_a_warning(self):
-        """Expected after the fix: audit warns or refuses when read_at is older than the freshness limit."""
+    def test_A12_a_two_month_old_reading_is_flagged_and_cannot_be_applied(self):
+        self.run_cli("session", "start", "--apply", "--new-log")
         old = reading("instagram", [seen(f"2026-12-{15 + n}T19:00", f"Caption {n}") for n in range(4)])
         old["read_at"] = "2026-10-01T09:00:00+02:00"
         path = str(write_json(self.dir, "old.json", old))
         _, out, _ = self.run_cli("audit", path)
-        self.assertNotIn("2026-10-01", out)
-        report = json.loads(self.run_cli("audit", path, "--json")[1])
-        self.assertEqual((report["summary"]["matched"], report["summary"]["missing"]), (4, 0))
+        self.assertIn("Readings to redo", out)
+        self.assertIn("2026-10-01", out)
+        code, out, _ = self.run_cli("audit", path, "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot be applied", out)
+
+    def test_A12_a_reading_of_another_handle_cannot_be_applied(self):
+        self.run_cli("session", "start", "--apply", "--new-log")
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["accounts"] = {"main": {"handle": "@nextvariable"}}
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        other = reading("instagram", [seen("2026-12-15T19:00", "Caption 0")])
+        other["account_handle"] = "@someoneelse"
+        code, out, _ = self.run_cli("audit", str(write_json(self.dir, "other.json", other)), "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("@someoneelse", out)
+
+    def test_A12_a_reading_without_read_at_cannot_be_applied(self):
+        self.run_cli("session", "start", "--apply", "--new-log")
+        undated = reading("instagram", [seen("2026-12-15T19:00", "Caption 0")])
+        del undated["read_at"]
+        code, out, _ = self.run_cli("audit", str(write_json(self.dir, "undated.json", undated)), "--apply")
+        self.assertIn("no read_at", out)
 
     def test_A12_a_narrower_audit_keeps_live_items_of_other_platforms(self):
         self.run_cli("session", "start", "--apply", "--new-log")

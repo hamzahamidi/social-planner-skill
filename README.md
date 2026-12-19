@@ -141,8 +141,10 @@ The drafts list offers one stale draft for deletion, with its replacement. Delet
 Meta counts uploads per login, so the planner does too. Name the login each account posts through:
 
 ```json
-"accounts": {"main": {"login": "meta-nextvariable"}}
+"accounts": {"main": {"login": "meta-nextvariable", "handle": "@nextvariable"}}
 ```
+
+`handle` is optional. When it is set, a reading whose `account_handle` differs is refused, so a reading of the wrong account never counts.
 
 Every manifest that names the same login shares one session, one reservation, one 24 h count and one restriction, wherever its folder is. A manifest that names none uses `meta-default`, which every such manifest shares. A login is lower case letters, digits, dots, dashes and underscores. All Facebook and Instagram items in one manifest must use one login.
 

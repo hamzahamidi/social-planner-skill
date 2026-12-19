@@ -101,6 +101,9 @@ Write one file for each platform and account screen you read:
   "platform": "instagram",
   "account": "main",
   "read_at": "2026-12-14T09:30:00+01:00",
+  "account_handle": "@nextvariable",
+  "complete": true,
+  "rows_seen": 3,
   "source": "Business Suite planner, list view, all statuses",
   "range": {"from": "2026-12-15", "to": "2026-12-21"},
   "items": [
@@ -117,6 +120,9 @@ Write one file for each platform and account screen you read:
 - Set `"caption_complete": false` when you could not read the full caption. The audit then marks the caption as unreadable instead of guessing.
 - Set `topic` on live posts that are not in the manifest, using the manifest's topic names. The variety rules cannot count a post without one.
 - Include `platform_id` whenever the UI shows one, such as a post id, a video id or a URL part. It is the most reliable way to match a post.
+- Write `read_at` as the time you read the screen. `audit --apply` refuses a reading without it or older than 24 hours.
+- Set `account_handle` to the handle the screen shows. If the manifest gives the account a `handle` and they differ, the reading is refused.
+- Set `"complete": true` only when you scrolled through every row of every day in `range` with every status shown. Only a complete reading can show that a post is gone.
 
 ## Manifest
 

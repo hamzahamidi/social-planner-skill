@@ -12,11 +12,14 @@ from .log import LogError, TornTail, append, log_path, read_log, stamp
 from .manifest import ManifestError, load_manifest
 from .match import match
 from .media import MediaError, Probe, ffprobe
-from .observed import ObservedError, load_reading
+from .observed import ObservedError, load_reading, reading_problems
 from .state import replay
 from .stories import story_weeks
 from .timeutil import iso
 from .validate import validate
+
+
+AUDIT_MAX_AGE_HOURS = 24
 
 
 class SystemClock:
@@ -202,6 +205,10 @@ def _validate(ctx):
 def _audit(ctx):
     readings = ctx.readings()
     report = run_audit(ctx.manifest, readings, ctx.state, ctx.durations(), ctx.clock.now())
+    report.reading_warnings = [p for r in readings
+                               for p in reading_problems(ctx.manifest, r, ctx.clock.now(), AUDIT_MAX_AGE_HOURS)]
+    if ctx.args.apply and report.reading_warnings:
+        raise gate.Refusal("these readings cannot be applied: " + "; ".join(report.reading_warnings))
     ctx.emit(render.audit_text(report), render.audit_json(report))
     if ctx.args.apply:
         entry = {"cmd": "audit", "files": list(ctx.args.observed), "summary": report.summary(),

@@ -20,6 +20,7 @@ class AuditReport:
     variety: list = field(default_factory=list)
     no_topic: list = field(default_factory=list)
     other_posts: list = field(default_factory=list)
+    reading_warnings: list = field(default_factory=list)
 
     def live_matches(self) -> dict:
         return {
@@ -50,6 +51,7 @@ class AuditReport:
             "thin_days": len(self.thin_days),
             "story_weeks_off": sum(1 for w in self.story_weeks if w.status != "ok"),
             "variety": len(self.variety),
+            "reading_warnings": len(self.reading_warnings),
         }
 
 

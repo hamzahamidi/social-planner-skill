@@ -80,6 +80,7 @@ class Manifest:
     items: list
     meta_login: str = "meta-default"
     login_declared: bool = False
+    handles: dict = field(default_factory=dict)
 
     def by_id(self, item_id: str) -> Item:
         for it in self.items:
