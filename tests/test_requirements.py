@@ -68,6 +68,12 @@ class RegistryTests(unittest.TestCase):
 
 
 
+    def test_the_committed_table_matches_the_registry(self):
+        committed = Path(__file__).resolve().parent.parent / "docs" / "requirements.md"
+        self.assertEqual(committed.read_text(encoding="utf-8"), requirements.markdown() + "\n",
+                         "run planner.py requirements --markdown > docs/requirements.md")
+
+
 class TextLimitTests(unittest.TestCase):
     def findings(self, **fields):
         with tempfile.TemporaryDirectory() as tmp:
