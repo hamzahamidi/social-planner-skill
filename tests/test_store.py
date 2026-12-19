@@ -132,6 +132,19 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("facebook link quota of 1", out)
 
+    def test_pause_stops_next_in_every_manifest_until_resume(self):
+        a = self.make("a", [item("a0", caption="A0", scheduled="2026-12-20T19:00")])
+        b = self.make("b", [item("b0", platform="youtube", caption="B0", title="T", scheduled="2026-12-21T19:00")])
+        self.run_cli(a, "session", "start", "--apply", "--new-log")
+        self.assertEqual(self.run_cli(a, "pause", "--reason", "owner: stop everything", "--apply")[0], 0)
+        for manifest in (a, b):
+            code, out, _ = self.run_cli(manifest, "next", "--apply", "--new-log")
+            self.assertEqual(code, 1)
+            self.assertIn("paused at", out)
+        self.assertEqual(self.run_cli(b, "resume", "--reason", " ", "--apply")[0], 1)
+        self.assertEqual(self.run_cli(b, "resume", "--reason", "owner: go on", "--apply")[0], 0)
+        self.assertEqual(self.run_cli(a, "next", "--apply")[0], 0)
+
     def test_a_reservation_holds_the_login_for_every_manifest(self):
         a = self.make("a", [item("a0", caption="A0")])
         b = self.make("b", [item("b0", caption="B0")])

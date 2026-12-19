@@ -92,6 +92,9 @@ def _check_link_quota(manifest, state, item, now):
 
 
 def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
+    if state.paused:
+        raise Refusal(f"paused at {state.paused['ts']}: {state.paused['reason']}; only the owner can lift it with "
+                      "resume --reason")
     if state.pending:
         raise Refusal(f"item {state.pending['item']} is still pending; record it first")
     mismatch = _block(state, "caption-mismatch")

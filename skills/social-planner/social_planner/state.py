@@ -11,6 +11,7 @@ class State:
     session: Optional[dict] = None
     pending: Optional[dict] = None
     meta_uploads: list = field(default_factory=list)
+    paused: Optional[dict] = None
     verified: dict = field(default_factory=dict)
     uploaded: dict = field(default_factory=dict)
     platform_ids: dict = field(default_factory=dict)

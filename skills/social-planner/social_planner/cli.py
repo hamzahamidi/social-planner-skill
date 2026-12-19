@@ -57,6 +57,10 @@ def build_parser():
                        ("drafts", "list drafts that can be deleted, with their replacement")):
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
+    for name, text in (("pause", "stop next for every manifest in the planner home"),
+                       ("resume", "lift a pause, on the owner's word")):
+        p = sub.add_parser(name, parents=[common], help=text)
+        p.add_argument("--reason", required=True)
     p = sub.add_parser("requirements", parents=[common], help="list the platform requirements registry")
     p.add_argument("--markdown", action="store_true", help="print the registry as a Markdown table")
     p = sub.add_parser("retry", parents=[common], help="put an absent, failed or gone item back, on the owner's word")
@@ -136,6 +140,7 @@ class Context:
                                          key=lambda e: datetime.fromisoformat(e["ts"])))
         self.state = replay(self.entries)
         _merge(self.state, self.login_state, self.manifest.path)
+        self.state.paused = store.paused(self.home)
         self.newer = max(store.newest_schema(self.entries), store.newest_schema(self.ledger_entries))
         self.probe = probe
 
@@ -352,6 +357,7 @@ def _status(ctx):
         "pending": s.pending["item"] if s.pending else None,
         "blocks": [{k: v for k, v in b.items()} for b in s.blocks],
         "planned": len(ctx.manifest.items),
+        "paused": s.paused,
         "states": {it.id: item_state(s, it.id, fingerprint(it)) for it in ctx.manifest.items},
         "next_meta_upload": _next_meta_time(s, ctx.manifest.rules, now),
     }
@@ -363,6 +369,7 @@ def _status(ctx):
     data["counts"] = counts
     data["attention"] = [{"item": i, "state": st, "next_step": NEXT_STEP[st]} for i, st in attention]
     text = "\n".join([
+        *([f"PAUSED at {s.paused['ts']}: {s.paused['reason']}"] if s.paused else []),
         f"Session: {data['session'] or 'none'} ({data['session_meta_uploads']} Meta uploads in it)",
         f"Meta uploads in the last 24 h: {data['meta_uploads_24h']} of {ctx.manifest.rules.meta_uploads_per_24h}",
         f"Login: {data['login']} (ledger {data['ledger']})",
@@ -377,7 +384,7 @@ def _status(ctx):
         *(["Needs attention:"] + [f"  {i}: {st}; {NEXT_STEP[st]}" for i, st in attention] if attention else []),
     ])
     ctx.emit(text, data)
-    return 1 if s.blocks or attention else 0
+    return 1 if s.blocks or attention or s.paused else 0
 
 
 def _next_meta_time(state, rules, now):
@@ -584,7 +591,7 @@ def _needs_lock(args) -> bool:
         return False
     if args.command == "doctor":
         return args.migrate or args.repair
-    return args.command in LOG_WRITING
+    return args.command in LOG_WRITING or args.command in ("pause", "resume")
 
 
 def main(argv=None, clock=None, probe=None) -> int:
@@ -601,7 +608,27 @@ def main(argv=None, clock=None, probe=None) -> int:
         return 2
 
 
+def _control(args, clock) -> int:
+    if not args.reason or not args.reason.strip():
+        print("REFUSED: a reason is required: quote the owner's words")
+        return 1
+    current = store.paused(store.home())
+    if args.command == "resume" and current is None:
+        print("REFUSED: nothing is paused")
+        return 1
+    entry = {"cmd": args.command, "reason": args.reason.strip()}
+    if not args.apply:
+        print(f"DRY RUN: would {args.command} every manifest in {store.home()}. Add --apply.")
+        return 0
+    store.ensure_home(store.home())
+    append(store.control_path(store.home()), entry, clock.now())
+    print(f"{'Paused' if args.command == 'pause' else 'Resumed'} every manifest in {store.home()}: {entry['reason']}")
+    return 0
+
+
 def _run(args, clock, probe) -> int:
+    if args.command in ("pause", "resume"):
+        return _control(args, clock)
     ctx = None
     try:
         ctx = Context(args, clock, probe or ffprobe)

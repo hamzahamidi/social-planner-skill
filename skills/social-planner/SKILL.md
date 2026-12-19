@@ -88,6 +88,8 @@ record ID --result caption-fixed --caption-readback-file FILE --apply
 record ID --result draft-deleted --platform-id DRAFT_ID --owner-approved --apply
 unblock --reason "owner's words" [--kind restriction|unknown|auth|caption-mismatch] --apply
 status
+pause --reason "owner's words" --apply
+resume --reason "owner's words" --apply
 reconcile OBSERVED.json... [--apply]
 retry ID --reason "owner's words" --apply
 log [--tail N]
