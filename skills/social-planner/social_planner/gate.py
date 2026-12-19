@@ -71,7 +71,8 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
     else:
         candidates = [
             it for it in sorted(manifest.items, key=lambda i: i.scheduled)
-            if it.id not in state.verified and it.id not in live_ok and it.scheduled > now
+            if it.id not in state.verified and it.id not in state.uploaded and it.id not in live_ok
+            and it.scheduled > now
             and (platform is None or it.platform == platform)
         ]
         if not candidates:
@@ -88,6 +89,8 @@ def _named_item(manifest, state, now, platform, item_id, live_ok):
         raise Refusal(f"unknown item {item_id}")
     if chosen.id in state.verified or chosen.id in live_ok:
         raise Refusal(f"{item_id} is already verified")
+    if chosen.id in state.uploaded:
+        raise Refusal(f"{item_id} was already uploaded; fix its caption and record caption-fixed, never upload it again")
     if platform is not None and chosen.platform != platform:
         raise Refusal(f"{item_id} is on {chosen.platform}, not {platform}")
     if chosen.scheduled <= now:

@@ -11,6 +11,7 @@ class State:
     pending: Optional[dict] = None
     meta_uploads: list = field(default_factory=list)
     verified: dict = field(default_factory=dict)
+    uploaded: set = field(default_factory=set)
     platform_ids: dict = field(default_factory=dict)
     blocks: list = field(default_factory=list)
     deleted_drafts: list = field(default_factory=list)
@@ -43,6 +44,8 @@ def _apply_record(state: State, entry: dict) -> None:
             "session": state.session["id"] if state.session else None,
             "item": item,
         })
+    if result == "uploaded":
+        state.uploaded.add(item)
     if result in ("uploaded", "caption-fixed") and entry.get("matched"):
         state.verified[item] = {"platform_id": entry.get("platform_id"), "ts": entry["ts"]}
         state.blocks = [b for b in state.blocks if not (b["kind"] == "caption-mismatch" and b.get("item") == item)]

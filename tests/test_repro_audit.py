@@ -160,15 +160,16 @@ class GateRepro(unittest.TestCase):
         self.clock.advance(120)
         self.assertEqual(self.next()["item"], first["item"])
 
-    def test_A6_unblocking_a_caption_mismatch_reissues_an_uploaded_item(self):
-        """Expected after the fix: an uploaded item is never issued again; it needs caption-fixed or a decision."""
+    def test_A6_an_uploaded_item_is_never_issued_again(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         entry = self.record(first["item"], "uploaded", readback="Something else")
         self.assertEqual(entry["block"]["kind"], "caption-mismatch")
         self.apply(gate.unblock(self.state, "owner said go on"))
         self.clock.advance(120)
-        self.assertEqual(self.next()["item"], first["item"])
+        self.assertNotEqual(self.next()["item"], first["item"])
+        with self.assertRaises(Refusal):
+            gate.next_item(self.manifest, replay(self.entries[:-1]), self.clock.now(), item_id=first["item"])
 
     def test_A7_verified_stays_verified_after_the_caption_changes(self):
         """Expected after the fix: verified is bound to a content hash; an edited item shows as changed."""
