@@ -387,9 +387,17 @@ def _break_lock(ctx, now):
         ctx.emit(f"DRY RUN: would remove the lock held by {store.describe_holder(holder)}", {"dry_run": True})
         return 0
     path.unlink()
-    store.ensure_home(ctx.home)
-    append(ctx.ledger, {"cmd": "lock-broken", "reason": ctx.args.reason.strip(), "holder": holder}, now)
-    ctx.emit(f"Lock removed: it was held by {store.describe_holder(holder)}", {"holder": holder})
+    note = {"cmd": "lock-broken", "reason": ctx.args.reason.strip(), "holder": holder}
+    try:
+        store.ensure_home(ctx.home)
+        append(ctx.ledger, note, now)
+        written = True
+    except LogError:
+        written = False
+    text = f"Lock removed: it was held by {store.describe_holder(holder)}"
+    if not written:
+        text += f". The ledger {ctx.ledger} ends with an incomplete line, so this was not logged: run doctor --repair --apply"
+    ctx.emit(text, {"holder": holder, "logged": written})
     return 0
 
 
@@ -414,6 +422,8 @@ def _repair(ctx, now):
 
 
 def _migrate(ctx, now):
+    if ctx.torn:
+        raise gate.Refusal(f"{ctx.torn.path} ends with an incomplete line; run doctor --repair --apply first")
     legacy = store.legacy_meta_entries(ctx.entries)
     if ctx.unmigrated <= 0:
         ctx.emit("Nothing to migrate.", {"imported": 0})

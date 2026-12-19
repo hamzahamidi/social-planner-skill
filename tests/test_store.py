@@ -273,6 +273,34 @@ class StoreTests(unittest.TestCase):
         self.assertFalse((self.home / "lock").exists())
         self.assertEqual(self.run_cli(m, "session", "start", "--apply", "--new-log")[0], 0)
 
+    def test_a_killed_process_leaves_a_lock_and_a_torn_ledger_that_can_be_fixed(self):
+        m = self.make("m", [item("a")])
+        self.run_cli(m, "session", "start", "--apply", "--new-log")
+        ledger = self.home / "ledgers" / "meta-default.jsonl"
+        with ledger.open("a", encoding="utf-8") as fh:
+            fh.write('{"ts": "2026-12-14T10:00:05+01:00", "cmd": "ne')
+        (self.home / "lock").write_text(json.dumps({"pid": 1, "host": "here", "command": "next"}), encoding="utf-8")
+        code, out, _ = self.run_cli(m, "doctor", "--break-lock", "--reason", "owner: it was killed", "--apply")
+        self.assertEqual(code, 0)
+        self.assertIn("not logged", out)
+        self.assertEqual(self.run_cli(m, "status")[0], 0)
+        code, out, _ = self.run_cli(m, "doctor", "--migrate", "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("doctor --repair --apply first", out)
+        self.assertEqual(self.run_cli(m, "doctor", "--repair", "--apply")[0], 0)
+        self.assertEqual(self.run_cli(m, "next", "--apply")[0], 0)
+
+    def test_append_never_buries_an_incomplete_line(self):
+        m = self.make("m", [item("a")])
+        self.run_cli(m, "session", "start", "--apply", "--new-log")
+        log = m.parent / "planner-log.jsonl"
+        with log.open("a", encoding="utf-8") as fh:
+            fh.write('{"ts": "2026-12-14T10:00:05+01:00", "cmd": "ne')
+        from social_planner.log import LogError, append
+        with self.assertRaises(LogError):
+            append(log, {"cmd": "audit"}, self.clock.now())
+        self.assertTrue(log.read_text(encoding="utf-8").endswith('"cmd": "ne'))
+
     def test_the_lock_is_released_after_a_refusal(self):
         m = self.make("m", [item("a")])
         self.assertEqual(self.run_cli(m, "next", "--apply", "--new-log")[0], 1)

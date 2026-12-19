@@ -56,12 +56,16 @@ def read_log(path: Path) -> list:
 
 
 def _ends_with_newline(path: Path) -> bool:
-    with path.open("rb") as fh:
-        fh.seek(0, os.SEEK_END)
-        if fh.tell() == 0:
-            return True
-        fh.seek(-1, os.SEEK_END)
-        return fh.read(1) == b"\n"
+    raw = path.read_bytes()
+    if not raw or raw.endswith(b"\n"):
+        return True
+    tail = raw[raw.rfind(b"\n") + 1:]
+    try:
+        json.loads(tail.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise LogError(f"{path}: the last line is an incomplete write; nothing was appended. "
+                       "Run doctor --repair --apply once the owner agrees.")
+    return False
 
 
 def stamp(entry: dict, now: datetime) -> dict:
