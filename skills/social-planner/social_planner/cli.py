@@ -44,6 +44,14 @@ def _common(parser, suppress):
                         help="allow creating the log; use only when setting up a new manifest")
 
 
+EFFECTS = {
+    "validate": "read", "audit": "write", "drafts": "write", "stories": "read", "mix": "read",
+    "session": "write", "next": "write", "record": "write", "unblock": "write", "status": "read", "log": "read",
+    "doctor": "destructive", "reconcile": "write", "retry": "write", "requirements": "read",
+    "pause": "write", "resume": "write", "commands": "read",
+}
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="planner", description="Plan, audit and pace social posts.")
     parser.add_argument("--version", action="version", version=__version__)
@@ -57,6 +65,7 @@ def build_parser():
                        ("drafts", "list drafts that can be deleted, with their replacement")):
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
+    sub.add_parser("commands", parents=[common], help="list every command with its effect")
     for name, text in (("pause", "stop next for every manifest in the planner home"),
                        ("resume", "lift a pause, on the owner's word")):
         p = sub.add_parser(name, parents=[common], help=text)
@@ -102,6 +111,8 @@ def build_parser():
     p.add_argument("--reason", help="the owner's words, required with --break-lock")
     p = sub.add_parser("log", parents=[common], help="print log entries")
     p.add_argument("--tail", type=int, default=20)
+    for name, command in sub.choices.items():
+        command.description = f"Effect: {EFFECTS[name]}. {command.description or ''}".strip()
     return parser
 
 
@@ -629,6 +640,12 @@ def _control(args, clock) -> int:
 def _run(args, clock, probe) -> int:
     if args.command in ("pause", "resume"):
         return _control(args, clock)
+    if args.command == "commands":
+        if args.json:
+            print(json.dumps(EFFECTS, indent=2, sort_keys=True))
+        else:
+            print("\n".join(f"{name}: {effect}" for name, effect in sorted(EFFECTS.items())))
+        return 0
     ctx = None
     try:
         ctx = Context(args, clock, probe or ffprobe)

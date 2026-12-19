@@ -29,6 +29,7 @@ The planner turns each of these into a check or a refusal.
 | `stories` | Story coverage per week, with the ones that need a link sticker marked as manual |
 | `mix` | Posts per topic per week on each platform and account. Give it observed files to include what is already live |
 | `session`, `next`, `record` | The upload gate. It issues one upload at a time, paces Meta, and verifies the caption read back from the platform |
+| `commands` | Every command with its effect: `read` changes nothing, `write` appends to a log, `destructive` can remove or rewrite state (`doctor --repair`, `--break-lock`). Each command's `--help` states it too |
 | `pause`, `resume` | Stop `next` for every manifest in the planner home, and lift that stop. Both need the owner's reason |
 | `unblock`, `status`, `log` | Lift a block on the owner's word, see where things stand, and read the action log |
 
