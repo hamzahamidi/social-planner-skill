@@ -60,8 +60,42 @@ def _load_rules(raw, problems):
         else:
             setattr(rules, key, value)
     _check_variety_rules(rules, problems)
+    _check_volume_rules(rules, problems)
     rules.restriction_codes = [str(c) for c in rules.restriction_codes]
     return rules
+
+
+DEFAULT_CEILING = 14
+COUNT_RULES = ("meta_uploads_per_session", "meta_gap_seconds", "meta_uploads_per_24h", "meta_session_break_minutes",
+               "meta_ramp_step", "meta_ramp_days", "meta_uploads_ceiling_24h", "meta_uploads_per_platform_24h")
+
+
+def _clock_time(text):
+    if not isinstance(text, str) or len(text) != 5 or text[2] != ":":
+        return None
+    try:
+        hours, minutes = int(text[:2]), int(text[3:])
+    except ValueError:
+        return None
+    return (hours, minutes) if 0 <= hours < 24 and 0 <= minutes < 60 else None
+
+
+def _check_volume_rules(rules, problems):
+    for key in COUNT_RULES:
+        value = getattr(rules, key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            problems.append(f"rules: {key} must be a whole number of at least 1")
+            return
+    if rules.meta_uploads_ceiling_24h < rules.meta_uploads_per_24h:
+        problems.append("rules: meta_uploads_ceiling_24h must not be below meta_uploads_per_24h")
+    if rules.meta_uploads_ceiling_24h > DEFAULT_CEILING and not (
+            isinstance(rules.meta_ceiling_reason, str) and rules.meta_ceiling_reason.strip()):
+        problems.append(f"rules: a meta_uploads_ceiling_24h above {DEFAULT_CEILING} needs meta_ceiling_reason "
+                        "with the owner's words")
+    quiet = rules.quiet_hours
+    if quiet is not None and not (isinstance(quiet, dict) and set(quiet) == {"start", "end"}
+                                  and _clock_time(quiet["start"]) and _clock_time(quiet["end"])):
+        problems.append('rules: quiet_hours must be null or {"start": "HH:MM", "end": "HH:MM"}')
 
 
 def _load_item(raw, base, tz, problems):

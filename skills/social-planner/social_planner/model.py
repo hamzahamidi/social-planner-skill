@@ -25,6 +25,12 @@ class Rules:
     meta_gap_seconds: int = 120
     meta_uploads_per_24h: int = 10
     meta_session_break_minutes: int = 60
+    meta_ramp_step: int = 2
+    meta_ramp_days: int = 7
+    meta_uploads_ceiling_24h: int = 14
+    meta_ceiling_reason: Optional[str] = None
+    meta_uploads_per_platform_24h: int = 7
+    quiet_hours: Optional[dict] = field(default_factory=lambda: {"start": "00:00", "end": "07:00"})
     restriction_codes: list = field(default_factory=lambda: ["1390008", "368", "temporarily-blocked"])
     min_posts_per_day: dict = field(default_factory=dict)
     stories_per_week: dict = field(
