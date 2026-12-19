@@ -47,6 +47,8 @@ def validate(manifest, state, now: datetime, probe) -> list:
         for level, message in text_findings(it):
             add(level, it, message)
         confirmed = item_state(state, it.id, fingerprint(it)) in DONE
+        if it.expires and it.expires <= now and not confirmed:
+            add("warning", it, f"expired at {it.expires.isoformat()} without being uploaded; next will never issue it")
         if it.scheduled < now and not confirmed:
             add("warning", it, f"scheduled {it.scheduled.isoformat()} is in the past and neither the log nor the last audit confirms it")
         if it.render is None:

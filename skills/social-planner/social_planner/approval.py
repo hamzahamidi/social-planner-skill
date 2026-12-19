@@ -5,6 +5,7 @@ from typing import Optional
 from .audit import _failed_item
 from .lifecycle import fingerprint, issuable
 from .media import sha256
+from .timeutil import local_date
 
 MODES = ("none", "hash")
 
@@ -30,9 +31,12 @@ def plan(manifest, state, now) -> dict:
     rules = manifest.rules
     per = rules.meta_uploads_per_session
     meta = [r["item"] for r in rows if r["platform"] in ("facebook", "instagram")]
+    expired = [it.id for it in sorted(manifest.items, key=lambda i: (i.scheduled, i.id))
+               if issuable(state, it.id) and it.expires and it.expires <= now]
     return {
         "hash": digest,
         "items": rows,
+        "expired": expired,
         "meta_sessions": [meta[n:n + per] for n in range(0, len(meta), per)],
         "rules": {"meta_uploads_per_session": per, "meta_gap_seconds": rules.meta_gap_seconds,
                   "meta_uploads_per_24h": rules.meta_uploads_per_24h,
@@ -53,12 +57,13 @@ def check(manifest, state, item) -> Optional[str]:
     return None
 
 
-CATEGORIES = ("create", "live", "changed", "failed", "missing", "unplanned")
+CATEGORIES = ("create", "live", "changed", "failed", "missing", "ambiguous", "unread", "unplanned")
 
 
 def diff(manifest, state, readings, matches, now) -> dict:
     read = {(r.platform, r.account) for r in readings}
     found = {m.item.id: m for m in matches if m.item is not None and m.observed is not None and m.how != "ambiguous"}
+    unsure = {m.item.id for m in matches if m.item is not None and m.how == "ambiguous"}
     waiting = {it.id for it in upcoming(manifest, state, now)}
     failed = {}
     for r in readings:
@@ -72,7 +77,13 @@ def diff(manifest, state, readings, matches, now) -> dict:
         if (it.platform, it.account) not in read:
             continue
         m = found.get(it.id)
-        if it.id in failed or (m is not None and m.observed.status == "failed"):
+        covered = any((r.platform, r.account) == (it.platform, it.account)
+                      and r.covers(local_date(it.scheduled, manifest.timezone)) for r in readings)
+        if it.id in unsure:
+            out["ambiguous"].append(it.id)
+        elif m is None and it.id not in failed and not covered:
+            out["unread"].append(it.id)
+        elif it.id in failed or (m is not None and m.observed.status == "failed"):
             out["failed"].append(it.id)
         elif m is not None:
             out["live" if m.caption_ok else "changed"].append(it.id)

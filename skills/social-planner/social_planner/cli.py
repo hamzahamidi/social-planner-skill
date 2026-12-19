@@ -521,6 +521,8 @@ def _plan(ctx):
             ", has a link" if it.link else "")
         lines.append(f"  {it.id}: {it.platform} {it.kind} for {it.scheduled.astimezone(tz):%Y-%m-%d %H:%M}{extra}")
         lines.append(f"    caption: {it.caption[:120]}{'...' if len(it.caption) > 120 else ''}")
+    if shown["expired"]:
+        lines.append(f"Expired, never issued: {', '.join(shown['expired'])}")
     for n, session in enumerate(shown["meta_sessions"], 1):
         lines.append(f"Meta session {n}: {', '.join(session)}")
     r = shown["rules"]
@@ -532,19 +534,24 @@ def _plan(ctx):
 
 
 DIFF_TEXT = {"create": "to upload", "live": "live as planned", "changed": "live with a different caption",
-             "failed": "failed on the platform", "missing": "recorded but not seen", "unplanned": "on the platform, not in the manifest"}
+             "failed": "failed on the platform", "missing": "recorded but not seen",
+             "ambiguous": "more than one row could be this post; read again with ids or full captions",
+             "unread": "outside the days the readings cover", "unplanned": "on the platform, not in the manifest"}
 
 
 def _diff(ctx):
     readings = ctx.readings()
     found = match(ctx.manifest, readings, ctx.state, ctx.durations())
     result = approval.diff(ctx.manifest, ctx.state, readings, found, ctx.clock.now())
-    lines = []
-    for category, names in result.items():
+    result["reading_warnings"] = [p for r in readings
+                                  for p in reading_problems(ctx.manifest, r, ctx.clock.now(), AUDIT_MAX_AGE_HOURS)]
+    lines = [f"WARNING: {p}" for p in result["reading_warnings"]]
+    for category in approval.CATEGORIES:
+        names = result[category]
         lines.append(f"{category} ({DIFF_TEXT[category]}): {len(names)}")
         lines += [f"  {n}" for n in names]
     ctx.emit("\n".join(lines), result)
-    return 1 if any(result[c] for c in ("changed", "failed", "missing")) else 0
+    return 1 if any(result[c] for c in ("changed", "failed", "missing", "ambiguous", "reading_warnings")) else 0
 
 
 def _approve(ctx):
@@ -659,7 +666,7 @@ def _needs_lock(args) -> bool:
         return False
     if args.command == "doctor":
         return args.migrate or args.repair
-    return args.command in LOG_WRITING or args.command in ("pause", "resume")
+    return args.command in LOG_WRITING or args.command == "resume"
 
 
 def main(argv=None, clock=None, probe=None) -> int:
@@ -689,7 +696,7 @@ def _control(args, clock) -> int:
         print(f"DRY RUN: would {args.command} every manifest in {store.home()}. Add --apply.")
         return 0
     store.ensure_home(store.home())
-    append(store.control_path(store.home()), entry, clock.now())
+    store.append_control(store.home(), stamp(entry, clock.now()))
     print(f"{'Paused' if args.command == 'pause' else 'Resumed'} every manifest in {store.home()}: {entry['reason']}")
     return 0
 

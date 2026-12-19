@@ -108,5 +108,35 @@ class ApprovalTests(unittest.TestCase):
         self.assertEqual(result["failed"], ["ig0"])
 
 
+    def test_diff_never_calls_a_possibly_live_post_to_upload(self):
+        rows = [seen("2026-12-15T19:00", "", duration_s=None), seen("2026-12-15T19:00", "", duration_s=None)]
+        result = json.loads(self.run_cli("diff", str(write_json(self.dir, "ig.json", reading("instagram", rows))),
+                                         "--json")[1])
+        self.assertIn("ig0", result["ambiguous"])
+        self.assertNotIn("ig0", result["create"])
+
+    def test_diff_leaves_days_outside_the_reading_unread(self):
+        data = reading("instagram", [seen("2026-12-15T19:00", "Caption 0")])
+        data["range"] = {"from": "2026-12-15", "to": "2026-12-15"}
+        result = json.loads(self.run_cli("diff", str(write_json(self.dir, "ig.json", data)), "--json")[1])
+        self.assertEqual((result["live"], result["unread"]), (["ig0"], ["ig1", "ig2"]))
+
+    def test_diff_warns_about_an_old_reading(self):
+        data = reading("instagram", [seen("2026-12-15T19:00", "Caption 0")])
+        data["read_at"] = "2026-10-01T09:00:00+02:00"
+        code, out = self.run_cli("diff", str(write_json(self.dir, "ig.json", data)))
+        self.assertEqual(code, 1)
+        self.assertIn("WARNING: instagram main: read at 2026-10-01", out)
+
+
+    def test_plan_lists_expired_items_outside_the_hash(self):
+        before = self.plan_hash()
+        self.items.append(item("late", scheduled="2026-12-20T19:00", caption="L", expires="2026-12-14T09:00"))
+        self.write(self.items)
+        shown = json.loads(self.run_cli("plan", "--json")[1])
+        self.assertEqual((shown["expired"], shown["hash"]), (["late"], before))
+        self.assertIn("expired at", self.run_cli("validate")[1])
+
+
 if __name__ == "__main__":
     unittest.main()
