@@ -110,6 +110,7 @@ def _merge(state, login, manifest_path):
         state.pending = own = login.pending
     state.session = login.session
     state.meta_uploads = login.meta_uploads
+    state.meta_errors = login.meta_errors
     state.blocks = ([b for b in state.blocks if b["kind"] not in store.LOGIN_BLOCKS]
                     + [b for b in login.blocks if b["kind"] in store.LOGIN_BLOCKS])
     if login.pending and not (own and own["item"] == login.pending["item"] and own.get("op") == login.pending.get("op")):

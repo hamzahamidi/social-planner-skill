@@ -1,0 +1,49 @@
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Optional
+
+DAY = timedelta(days=1)
+
+
+@dataclass(frozen=True)
+class Ramp:
+    cap: int
+    clean_days: int
+    baseline: Optional[datetime]
+    next_step: Optional[datetime]
+
+
+def baseline(state) -> Optional[datetime]:
+    if state.meta_errors:
+        return max(state.meta_errors)
+    return min((u["ts"] for u in state.meta_uploads), default=None)
+
+
+def ramp(state, rules, now) -> Ramp:
+    start = baseline(state)
+    if start is None:
+        return Ramp(rules.meta_uploads_per_24h, 0, None, None)
+    clean = max(0, (now - start) // DAY)
+    steps = clean // rules.meta_ramp_days
+    cap = min(rules.meta_uploads_ceiling_24h, rules.meta_uploads_per_24h + rules.meta_ramp_step * steps)
+    due = None if cap >= rules.meta_uploads_ceiling_24h else start + (steps + 1) * rules.meta_ramp_days * DAY
+    return Ramp(cap, clean, start, due)
+
+
+def _minutes(text):
+    return int(text[:2]) * 60 + int(text[3:])
+
+
+def quiet_until(rules, tz, now) -> Optional[str]:
+    quiet = rules.quiet_hours
+    if not quiet:
+        return None
+    local = now.astimezone(tz)
+    minute = local.hour * 60 + local.minute
+    start, end = _minutes(quiet["start"]), _minutes(quiet["end"])
+    inside = start <= minute < end if start <= end else (minute >= start or minute < end)
+    return quiet["end"] if inside else None
+
+
+def in_quiet_hours(rules, tz, now) -> bool:
+    return quiet_until(rules, tz, now) is not None

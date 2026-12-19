@@ -1,7 +1,7 @@
 import math
 from datetime import timedelta
 
-from . import errors
+from . import errors, pacing
 from .captions import compare, looks_truncated
 from .lifecycle import NEXT_STEP, fingerprint, issuable, item_state
 from .state import last_upload
@@ -47,7 +47,7 @@ def _block(state, kind):
     return next((b for b in state.blocks if b["kind"] == kind), None)
 
 
-def _check_meta(state, rules, now):
+def _check_meta(state, rules, now, platform=None, tz=None):
     if state.unknown_safety:
         raise Refusal(f"the log holds a {state.unknown_safety[0]['cmd']} entry this version does not know; "
                       "upgrade the planner before uploading")
@@ -73,8 +73,14 @@ def _check_meta(state, rules, now):
         if wait > 0:
             raise Refusal(f"wait {math.ceil(wait)} s after the last Meta upload")
     recent = [u for u in state.meta_uploads if u["ts"] > now - timedelta(hours=24)]
-    if len(recent) >= rules.meta_uploads_per_24h:
-        raise Refusal(f"24 h cap of {rules.meta_uploads_per_24h} Meta uploads reached")
+    cap = pacing.ramp(state, rules, now).cap
+    if len(recent) >= cap:
+        raise Refusal(f"24 h cap of {cap} Meta uploads reached")
+    if platform and sum(1 for u in recent if u.get("platform") == platform) >= rules.meta_uploads_per_platform_24h:
+        raise Refusal(f"{platform} cap of {rules.meta_uploads_per_platform_24h} uploads in 24 h reached")
+    until = pacing.quiet_until(rules, tz, now) if tz else None
+    if until:
+        raise Refusal(f"quiet hours until {until}: no Meta uploads at night")
 
 
 def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
@@ -98,7 +104,7 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
             other = state.login_pending
             raise Refusal(f"the Meta login is reserved for {other['item']} from {other.get('manifest')}; "
                           "that upload must be recorded first")
-        _check_meta(state, manifest.rules, now)
+        _check_meta(state, manifest.rules, now, chosen.platform, manifest.timezone)
     return {"cmd": "next", "item": chosen.id, "platform": chosen.platform, "fp": fingerprint(chosen)}
 
 
