@@ -4,6 +4,7 @@ import socket
 import sys
 import time
 import uuid
+from typing import Optional
 from datetime import datetime
 from pathlib import Path
 
@@ -132,3 +133,38 @@ def migrated_count(ledger_entries: list, log: Path) -> int:
 
 def newest_schema(entries: list) -> int:
     return max((e.get("schema", 1) for e in entries if isinstance(e.get("schema", 1), int)), default=1)
+
+
+def control_path(root: Path) -> Path:
+    return Path(root) / "control.jsonl"
+
+
+def append_control(root: Path, entry: dict) -> None:
+    path = control_path(root)
+    data = path.read_bytes() if path.exists() else b""
+    lead = "\n" if data and not data.endswith(b"\n") else ""
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(lead + json.dumps(entry, ensure_ascii=False) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+
+
+def paused(root: Path) -> Optional[dict]:
+    path = control_path(root)
+    if not path.exists():
+        return None
+    current = None
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            current = {"ts": "unknown", "reason": f"line {number} of {path} cannot be read, so the planner treats it "
+                                                  "as a pause; the owner can check the file and resume"}
+            continue
+        if entry.get("cmd") == "pause":
+            current = entry
+        elif entry.get("cmd") == "resume":
+            current = None
+    return current

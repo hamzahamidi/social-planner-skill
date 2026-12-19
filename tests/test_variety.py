@@ -52,7 +52,8 @@ class VarietyTests(unittest.TestCase):
         self.assertIn("instagram main: 3 tides posts in a row from 2026-12-15 to 2026-12-17, maximum 2 (a, b, c)", out)
 
     def test_run_at_the_limit_passes(self):
-        self.plan([tide("a", 15), tide("b", 16), tide("c", 17, "birds"), tide("d", 18)], max_consecutive_per_topic=2)
+        self.plan([tide("a", 15), tide("b", 16), tide("c", 17, "birds"), tide("d", 18)], max_consecutive_per_topic=2,
+                  approval="hash")
         self.assertEqual(self.run_cli("validate"), (0, "OK: no problems found.\n"))
 
     def test_runs_are_counted_per_platform_and_account(self):
@@ -92,7 +93,7 @@ class VarietyTests(unittest.TestCase):
         code, out = self.run_cli("validate")
         self.assertEqual(code, 0)
         self.assertIn("WARNING a: no topic, so the variety rules cannot count it", out)
-        self.plan([tide("a", 15, None), tide("b", 16, None)], max_posts_per_day={"instagram": 1})
+        self.plan([tide("a", 15, None), tide("b", 16, None)], max_posts_per_day={"instagram": 1}, approval="hash")
         self.assertEqual(self.run_cli("validate"), (0, "OK: no problems found.\n"))
 
     def test_bad_rule_values_are_manifest_problems(self):

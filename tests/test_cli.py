@@ -5,7 +5,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from social_planner.cli import main
+from social_planner.cli import EFFECTS, build_parser, main
 from social_planner.log import read_log
 from social_planner.media import Probe
 from tests.helpers import FakeClock, isolate_home, item, op_of, reading, seen, write_json, write_manifest
@@ -13,6 +13,22 @@ from tests.helpers import FakeClock, isolate_home, item, op_of, reading, seen, w
 
 def probe(path):
     return Probe(duration_s=20.0, size_bytes=100, video_codec="h264", width=1080, height=1920)
+
+
+class EffectTests(unittest.TestCase):
+    def test_every_command_declares_its_effect(self):
+        parser = build_parser()
+        commands = next(a for a in parser._actions if a.dest == "command").choices
+        self.assertEqual(set(commands), set(EFFECTS))
+        for name, command in commands.items():
+            self.assertIn(f"Effect: {EFFECTS[name]}.", command.format_help())
+        self.assertTrue(set(EFFECTS.values()) <= {"read", "write", "destructive"})
+
+    def test_commands_json_lists_the_effects(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(["commands", "--json"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["doctor"], "destructive")
 
 
 class CliTests(unittest.TestCase):

@@ -56,7 +56,7 @@ An empty day is not a reason to post whatever is left over. If one topic has no 
    - unplanned posts
    - variety rules broken, and posts without a topic
    - Story weeks
-4. **Upload loop**, only after the owner agrees to the plan:
+4. **Upload loop**, only after the owner agrees to the plan. Run `plan`, show the owner its output, and when they agree run `approve --hash <hash> --by "<their name>" --apply`. With `rules.approval` set to `"hash"`, `next` refuses any item that was not in that plan or changed since, its render file included. Never run `approve` without the owner's agreement in this conversation.
    1. Run `session start --apply`. If it is refused, report the time it gives and stop.
    2. Run `next --apply`. It prints one item, its caption, the steps and a reservation such as `--op 3f9c2a1b7d40`. Pass that `--op` to `record`: only the agent holding the reservation can record the item.
    3. Upload that one item in the UI, to one platform, with the caption pasted exactly.
@@ -88,6 +88,11 @@ record ID --result caption-fixed --caption-readback-file FILE --apply
 record ID --result draft-deleted --platform-id DRAFT_ID --owner-approved --apply
 unblock --reason "owner's words" [--kind restriction|unknown|auth|caption-mismatch] --apply
 status
+plan
+diff OBSERVED.json...
+approve --hash HASH --by "owner's name" --apply
+pause --reason "owner's words" --apply
+resume --reason "owner's words" --apply
 reconcile OBSERVED.json... [--apply]
 retry ID --reason "owner's words" --apply
 log [--tail N]

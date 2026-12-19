@@ -5,7 +5,7 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import __version__, gate, render, requirements, store, variety
+from . import __version__, approval, gate, render, requirements, store, variety
 from .audit import _failed_item, evidence, run_audit
 from .drafts import run_drafts
 from .log import SCHEMA, LogError, TornTail, append, log_path, read_log, stamp
@@ -44,6 +44,14 @@ def _common(parser, suppress):
                         help="allow creating the log; use only when setting up a new manifest")
 
 
+EFFECTS = {
+    "validate": "read", "audit": "write", "drafts": "write", "stories": "read", "mix": "read",
+    "session": "write", "next": "write", "record": "write", "unblock": "write", "status": "read", "log": "read",
+    "doctor": "destructive", "reconcile": "write", "retry": "write", "requirements": "read",
+    "pause": "write", "resume": "write", "commands": "read", "plan": "read", "approve": "write", "diff": "read",
+}
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="planner", description="Plan, audit and pace social posts.")
     parser.add_argument("--version", action="version", version=__version__)
@@ -57,6 +65,17 @@ def build_parser():
                        ("drafts", "list drafts that can be deleted, with their replacement")):
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
+    sub.add_parser("commands", parents=[common], help="list every command with its effect")
+    sub.add_parser("plan", parents=[common], help="the items next would issue, in order, with the plan hash")
+    p = sub.add_parser("diff", parents=[common], help="the plan against what the platform shows")
+    p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
+    p = sub.add_parser("approve", parents=[common], help="record that the owner approved the plan they were shown")
+    p.add_argument("--hash", required=True, dest="plan_hash", help="the hash plan printed")
+    p.add_argument("--by", required=True, help="the owner's name")
+    for name, text in (("pause", "stop next for every manifest in the planner home"),
+                       ("resume", "lift a pause, on the owner's word")):
+        p = sub.add_parser(name, parents=[common], help=text)
+        p.add_argument("--reason", required=True)
     p = sub.add_parser("requirements", parents=[common], help="list the platform requirements registry")
     p.add_argument("--markdown", action="store_true", help="print the registry as a Markdown table")
     p = sub.add_parser("retry", parents=[common], help="put an absent, failed or gone item back, on the owner's word")
@@ -98,6 +117,8 @@ def build_parser():
     p.add_argument("--reason", help="the owner's words, required with --break-lock")
     p = sub.add_parser("log", parents=[common], help="print log entries")
     p.add_argument("--tail", type=int, default=20)
+    for name, command in sub.choices.items():
+        command.description = f"Effect: {EFFECTS[name]}. {command.description or ''}".strip()
     return parser
 
 
@@ -136,6 +157,7 @@ class Context:
                                          key=lambda e: datetime.fromisoformat(e["ts"])))
         self.state = replay(self.entries)
         _merge(self.state, self.login_state, self.manifest.path)
+        self.state.paused = store.paused(self.home)
         self.newer = max(store.newest_schema(self.entries), store.newest_schema(self.ledger_entries))
         self.probe = probe
 
@@ -352,6 +374,7 @@ def _status(ctx):
         "pending": s.pending["item"] if s.pending else None,
         "blocks": [{k: v for k, v in b.items()} for b in s.blocks],
         "planned": len(ctx.manifest.items),
+        "paused": s.paused,
         "states": {it.id: item_state(s, it.id, fingerprint(it)) for it in ctx.manifest.items},
         "next_meta_upload": _next_meta_time(s, ctx.manifest.rules, now),
     }
@@ -363,6 +386,7 @@ def _status(ctx):
     data["counts"] = counts
     data["attention"] = [{"item": i, "state": st, "next_step": NEXT_STEP[st]} for i, st in attention]
     text = "\n".join([
+        *([f"PAUSED at {s.paused['ts']}: {s.paused['reason']}"] if s.paused else []),
         f"Session: {data['session'] or 'none'} ({data['session_meta_uploads']} Meta uploads in it)",
         f"Meta uploads in the last 24 h: {data['meta_uploads_24h']} of {ctx.manifest.rules.meta_uploads_per_24h}",
         f"Login: {data['login']} (ledger {data['ledger']})",
@@ -377,7 +401,7 @@ def _status(ctx):
         *(["Needs attention:"] + [f"  {i}: {st}; {NEXT_STEP[st]}" for i, st in attention] if attention else []),
     ])
     ctx.emit(text, data)
-    return 1 if s.blocks or attention else 0
+    return 1 if s.blocks or attention or s.paused else 0
 
 
 def _next_meta_time(state, rules, now):
@@ -487,6 +511,64 @@ def _migrate(ctx, now):
     return 0
 
 
+def _plan(ctx):
+    shown = approval.plan(ctx.manifest, ctx.state, ctx.clock.now())
+    tz = ctx.manifest.timezone
+    lines = [f"Plan {shown['hash']}: {len(shown['items'])} items to upload (approval: {ctx.manifest.rules.approval})"]
+    for row in shown["items"]:
+        it = ctx.manifest.by_id(row["item"])
+        extra = (f", expires {it.expires.astimezone(tz):%Y-%m-%d %H:%M}" if it.expires else "") + (
+            ", has a link" if it.link else "")
+        lines.append(f"  {it.id}: {it.platform} {it.kind} for {it.scheduled.astimezone(tz):%Y-%m-%d %H:%M}{extra}")
+        lines.append(f"    caption: {it.caption[:120]}{'...' if len(it.caption) > 120 else ''}")
+    if shown["expired"]:
+        lines.append(f"Expired, never issued: {', '.join(shown['expired'])}")
+    for n, session in enumerate(shown["meta_sessions"], 1):
+        lines.append(f"Meta session {n}: {', '.join(session)}")
+    r = shown["rules"]
+    lines.append(f"Meta pacing: {r['meta_uploads_per_session']} per session, {r['meta_gap_seconds']} s apart, "
+                 f"{r['meta_uploads_per_24h']} per 24 h, {r['meta_session_break_minutes']} min between sessions")
+    lines.append(f"To approve exactly this plan, the owner runs: approve --hash {shown['hash']} --by <name> --apply")
+    ctx.emit("\n".join(lines), shown)
+    return 0
+
+
+DIFF_TEXT = {"create": "to upload", "live": "live as planned", "changed": "live with a different caption",
+             "failed": "failed on the platform", "missing": "recorded but not seen",
+             "ambiguous": "more than one row could be this post; read again with ids or full captions",
+             "unread": "outside the days the readings cover", "unplanned": "on the platform, not in the manifest"}
+
+
+def _diff(ctx):
+    readings = ctx.readings()
+    found = match(ctx.manifest, readings, ctx.state, ctx.durations())
+    result = approval.diff(ctx.manifest, ctx.state, readings, found, ctx.clock.now())
+    result["reading_warnings"] = [p for r in readings
+                                  for p in reading_problems(ctx.manifest, r, ctx.clock.now(), AUDIT_MAX_AGE_HOURS)]
+    lines = [f"WARNING: {p}" for p in result["reading_warnings"]]
+    for category in approval.CATEGORIES:
+        names = result[category]
+        lines.append(f"{category} ({DIFF_TEXT[category]}): {len(names)}")
+        lines += [f"  {n}" for n in names]
+    ctx.emit("\n".join(lines), result)
+    return 1 if any(result[c] for c in ("changed", "failed", "missing", "ambiguous", "reading_warnings")) else 0
+
+
+def _approve(ctx):
+    if not ctx.args.by.strip():
+        raise gate.Refusal("--by needs the owner's name")
+    shown = approval.plan(ctx.manifest, ctx.state, ctx.clock.now())
+    if ctx.args.plan_hash != shown["hash"]:
+        raise gate.Refusal(f"the plan is now {shown['hash']}, not {ctx.args.plan_hash}: something changed since it "
+                           "was shown; run plan and show the owner again")
+    entry = {"cmd": "approve", "by": ctx.args.by.strip(), "hash": shown["hash"],
+             "items": {r["item"]: {"fp": r["fp"], "render": r["render"]} for r in shown["items"]}}
+    written = ctx.write(entry)
+    if ctx.args.apply:
+        ctx.emit(f"Approved plan {shown['hash']} ({len(shown['items'])} items) by {entry['by']}", written)
+    return 0
+
+
 def _requirements(ctx):
     entries = requirements.registry()
     if ctx.args.markdown:
@@ -573,9 +655,9 @@ def _log(ctx):
 COMMANDS = {
     "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log, "doctor": _doctor,
-    "reconcile": _reconcile, "retry": _retry, "requirements": _requirements,
+    "reconcile": _reconcile, "retry": _retry, "plan": _plan, "approve": _approve, "diff": _diff, "requirements": _requirements,
 }
-STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry"}
+STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry", "approve"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}
 
 
@@ -584,7 +666,7 @@ def _needs_lock(args) -> bool:
         return False
     if args.command == "doctor":
         return args.migrate or args.repair
-    return args.command in LOG_WRITING
+    return args.command in LOG_WRITING or args.command == "resume"
 
 
 def main(argv=None, clock=None, probe=None) -> int:
@@ -601,7 +683,33 @@ def main(argv=None, clock=None, probe=None) -> int:
         return 2
 
 
+def _control(args, clock) -> int:
+    if not args.reason or not args.reason.strip():
+        print("REFUSED: a reason is required: quote the owner's words")
+        return 1
+    current = store.paused(store.home())
+    if args.command == "resume" and current is None:
+        print("REFUSED: nothing is paused")
+        return 1
+    entry = {"cmd": args.command, "reason": args.reason.strip()}
+    if not args.apply:
+        print(f"DRY RUN: would {args.command} every manifest in {store.home()}. Add --apply.")
+        return 0
+    store.ensure_home(store.home())
+    store.append_control(store.home(), stamp(entry, clock.now()))
+    print(f"{'Paused' if args.command == 'pause' else 'Resumed'} every manifest in {store.home()}: {entry['reason']}")
+    return 0
+
+
 def _run(args, clock, probe) -> int:
+    if args.command in ("pause", "resume"):
+        return _control(args, clock)
+    if args.command == "commands":
+        if args.json:
+            print(json.dumps(EFFECTS, indent=2, sort_keys=True))
+        else:
+            print("\n".join(f"{name}: {effect}" for name, effect in sorted(EFFECTS.items())))
+        return 0
     ctx = None
     try:
         ctx = Context(args, clock, probe or ffprobe)

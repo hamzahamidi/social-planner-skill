@@ -33,7 +33,7 @@ class ValidateTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_validate(self, items, durations=None, state=None):
-        m = load_manifest(write_manifest(self.dir, items))
+        m = load_manifest(write_manifest(self.dir, items, approval="hash"))
         probe = fake_probe({"a.mp4": 20.0, "b.mp4": 20.0, "dup.mp4": 20.0} if durations is None else durations)
         return validate(m, state or State(), NOW, probe)
 
@@ -41,7 +41,7 @@ class ValidateTests(unittest.TestCase):
         return [f"{f.item}: {f.message}" for f in findings if level is None or f.level == level]
 
     def probed(self, items, **measures):
-        m = load_manifest(write_manifest(self.dir, items))
+        m = load_manifest(write_manifest(self.dir, items, approval="hash"))
         base = dict(duration_s=20.0, size_bytes=1000, video_codec="h264", width=1080, height=1920, has_audio=True,
                     fps=30.0, black_start=False)
         base.update(measures)

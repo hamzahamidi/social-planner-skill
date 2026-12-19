@@ -132,6 +132,37 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("facebook link quota of 1", out)
 
+    def test_pause_stops_next_in_every_manifest_until_resume(self):
+        a = self.make("a", [item("a0", caption="A0", scheduled="2026-12-20T19:00")])
+        b = self.make("b", [item("b0", platform="youtube", caption="B0", title="T", scheduled="2026-12-21T19:00")])
+        self.run_cli(a, "session", "start", "--apply", "--new-log")
+        self.assertEqual(self.run_cli(a, "pause", "--reason", "owner: stop everything", "--apply")[0], 0)
+        for manifest in (a, b):
+            code, out, _ = self.run_cli(manifest, "next", "--apply", "--new-log")
+            self.assertEqual(code, 1)
+            self.assertIn("paused at", out)
+        self.assertEqual(self.run_cli(b, "resume", "--reason", " ", "--apply")[0], 1)
+        self.assertEqual(self.run_cli(b, "resume", "--reason", "owner: go on", "--apply")[0], 0)
+        self.assertEqual(self.run_cli(a, "next", "--apply")[0], 0)
+
+    def test_a_torn_pause_line_counts_as_paused(self):
+        a = self.make("a", [item("a0", caption="A0", scheduled="2026-12-20T19:00")])
+        self.run_cli(a, "session", "start", "--apply", "--new-log")
+        store.ensure_home(self.home)
+        store.control_path(self.home).write_text('{"cmd": "pause", "reas', encoding="utf-8")
+        code, out, _ = self.run_cli(a, "next", "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot be read, so the planner treats it as a pause", out)
+        self.assertEqual(self.run_cli(a, "resume", "--reason", "owner: checked the file", "--apply")[0], 0)
+        self.assertEqual(self.run_cli(a, "next", "--apply")[0], 0)
+
+    def test_pause_works_while_another_command_holds_the_lock(self):
+        a = self.make("a", [item("a0", caption="A0", scheduled="2026-12-20T19:00")])
+        store.ensure_home(self.home)
+        store.lock_path(self.home).write_text("held by a test", encoding="utf-8")
+        self.assertEqual(self.run_cli(a, "pause", "--reason", "owner: stop", "--apply")[0], 0)
+        self.assertIsNotNone(store.paused(self.home))
+
     def test_a_reservation_holds_the_login_for_every_manifest(self):
         a = self.make("a", [item("a0", caption="A0")])
         b = self.make("b", [item("b0", caption="B0")])

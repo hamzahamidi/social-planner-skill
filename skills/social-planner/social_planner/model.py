@@ -30,6 +30,7 @@ class Rules:
     max_posts_per_day: dict = field(default_factory=dict)
     max_topic_share: Optional[dict] = None
     link_quota: dict = field(default_factory=dict)
+    approval: str = "none"
     duration_limits: dict = field(default_factory=lambda: {k: dict(v) for k, v in DEFAULT_DURATION_LIMITS.items()})
 
     @property
@@ -59,6 +60,7 @@ class Item:
     link: Optional[str]
     replaces: Optional[str]
     topic: Optional[str] = None
+    expires: Optional[datetime] = None
 
     @property
     def is_story(self) -> bool:

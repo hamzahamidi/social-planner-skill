@@ -30,6 +30,9 @@ def validate(manifest, state, now: datetime, probe) -> list:
     for item_id in variety.without_topic(posts, manifest.rules):
         add("warning", manifest.by_id(item_id), "no topic, so the variety rules cannot count it")
 
+    if manifest.rules.approval == "none":
+        add("warning", None, 'rules.approval is "none", so next uploads items the owner never approved; set it to '
+                             '"hash" and use plan and approve. "hash" becomes the default in the next minor release')
     for level, message in link_findings(manifest):
         add(level, None, message)
     hashes = {}
@@ -44,6 +47,8 @@ def validate(manifest, state, now: datetime, probe) -> list:
         for level, message in text_findings(it):
             add(level, it, message)
         confirmed = item_state(state, it.id, fingerprint(it)) in DONE
+        if it.expires and it.expires <= now and not confirmed:
+            add("warning", it, f"expired at {it.expires.isoformat()} without being uploaded; next will never issue it")
         if it.scheduled < now and not confirmed:
             add("warning", it, f"scheduled {it.scheduled.isoformat()} is in the past and neither the log nor the last audit confirms it")
         if it.render is None:
