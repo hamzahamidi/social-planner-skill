@@ -43,6 +43,13 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaises(ManifestError):
             load_manifest(write_manifest(self.dir, [item("a")], meta_uploads_ceiling_24h=8))
 
+    def test_an_old_cap_above_14_says_which_keys_to_add(self):
+        with self.assertRaises(ManifestError) as caught:
+            load_manifest(write_manifest(self.dir, [item("a")], meta_uploads_per_24h=20))
+        text = "\n".join(caught.exception.problems)
+        self.assertIn("set meta_uploads_ceiling_24h to at least 20", text)
+        self.assertIn("meta_ceiling_reason", text)
+
     def test_quiet_hours_format(self):
         with self.assertRaises(ManifestError):
             load_manifest(write_manifest(self.dir, [item("a")], quiet_hours={"start": "7am", "end": "07:00"}))

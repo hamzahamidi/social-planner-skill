@@ -87,7 +87,11 @@ def _check_volume_rules(rules, problems):
             problems.append(f"rules: {key} must be a whole number of at least 1")
             return
     if rules.meta_uploads_ceiling_24h < rules.meta_uploads_per_24h:
-        problems.append("rules: meta_uploads_ceiling_24h must not be below meta_uploads_per_24h")
+        need = (f"; above {DEFAULT_CEILING} it also needs meta_ceiling_reason with the owner's words"
+                if rules.meta_uploads_per_24h > DEFAULT_CEILING else "")
+        problems.append(f"rules: meta_uploads_ceiling_24h ({rules.meta_uploads_ceiling_24h}) must not be below "
+                        f"meta_uploads_per_24h ({rules.meta_uploads_per_24h}); set meta_uploads_ceiling_24h to at least "
+                        f"{rules.meta_uploads_per_24h}{need}")
     if rules.meta_uploads_ceiling_24h > DEFAULT_CEILING and not (
             isinstance(rules.meta_ceiling_reason, str) and rules.meta_ceiling_reason.strip()):
         problems.append(f"rules: a meta_uploads_ceiling_24h above {DEFAULT_CEILING} needs meta_ceiling_reason "
