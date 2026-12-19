@@ -116,11 +116,13 @@ class GateTests(unittest.TestCase):
     def test_cap_uses_ramp(self):
         items = [item(f"{p}{n}", platform=p, scheduled=f"2026-12-{24 + n // 3}T19:{10 + n:02d}", caption=f"{p}{n}")
                  for p in ("instagram", "facebook") for n in range(8)]
+        items += [item(f"warm{n}", scheduled=f"2026-12-{14 + n}T19:00", caption=f"warm{n}") for n in range(7)]
         self.use(items)
-        self.start()
-        self.record(self.next(item_id="instagram0")["item"])
-        self.end()
-        self.clock.advance(7 * 86400)
+        for n in range(7):
+            self.start()
+            self.record(self.next(item_id=f"warm{n}")["item"])
+            self.end()
+            self.clock.advance(86400)
         done = 0
         refusal = None
         while refusal is None:

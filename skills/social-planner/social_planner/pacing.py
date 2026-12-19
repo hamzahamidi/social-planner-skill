@@ -23,10 +23,13 @@ def ramp(state, rules, now) -> Ramp:
     start = baseline(state)
     if start is None:
         return Ramp(rules.meta_uploads_per_24h, 0, None, None)
-    clean = max(0, (now - start) // DAY)
+    elapsed = max(0, (now - start) // DAY)
+    clean = len({(u["ts"] - start) // DAY for u in state.meta_uploads
+                 if (start < u["ts"] if state.meta_errors else start <= u["ts"]) and (u["ts"] - start) // DAY < elapsed})
     steps = clean // rules.meta_ramp_days
     cap = min(rules.meta_uploads_ceiling_24h, rules.meta_uploads_per_24h + rules.meta_ramp_step * steps)
-    due = None if cap >= rules.meta_uploads_ceiling_24h else start + (steps + 1) * rules.meta_ramp_days * DAY
+    needed = (steps + 1) * rules.meta_ramp_days - clean
+    due = None if cap >= rules.meta_uploads_ceiling_24h else start + (elapsed + needed) * DAY
     return Ramp(cap, clean, start, due)
 
 

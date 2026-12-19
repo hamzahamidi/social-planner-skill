@@ -370,9 +370,9 @@ def _status(ctx):
     text = "\n".join([
         f"Session: {data['session'] or 'none'} ({data['session_meta_uploads']} Meta uploads in it)",
         f"Meta uploads in the last 24 h: {data['meta_uploads_24h']} of {current.cap} ("
-        + (f"clean for {current.clean_days} days, " if current.baseline else "")
+        + (f"{current.clean_days} clean days with uploads, " if current.baseline else "")
         + ("at the ceiling)" if current.cap >= ctx.manifest.rules.meta_uploads_ceiling_24h else
-           f"next step {current.next_step.astimezone(ctx.manifest.timezone):%Y-%m-%d})" if current.next_step else
+           f"next step at the earliest {current.next_step.astimezone(ctx.manifest.timezone):%Y-%m-%d})" if current.next_step else
            "the ramp starts with the first Meta upload)"),
         f"Login: {data['login']} (ledger {data['ledger']})",
         f"Pending: {data['pending'] or 'none'}" + (f" (--op {data['op']}, reserved until {lease})" if data["op"] else ""),
