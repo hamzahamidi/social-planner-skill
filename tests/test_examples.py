@@ -6,6 +6,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from social_planner import weekly
 from social_planner.cli import main
 from social_planner.manifest import load_manifest
 from tests.helpers import FakeClock, isolate_home
@@ -29,6 +30,10 @@ class ExampleTests(unittest.TestCase):
         with redirect_stdout(out):
             code = main(["--manifest", str(self.dir / "manifest.json"), *args], clock=FakeClock())
         return code, out.getvalue()
+
+    def test_weekly_example_loads(self):
+        plan = weekly.load(EXAMPLES / "weekly.json")
+        self.assertEqual([t.kind for t in plan.tasks], ["story", "story", "post", "post", "ad"])
 
     def test_example_manifest_loads(self):
         self.assertEqual(len(load_manifest(EXAMPLES / "manifest.json").items), 9)
