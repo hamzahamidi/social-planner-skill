@@ -3,8 +3,8 @@ from datetime import timedelta
 
 from . import variety
 from .stories import story_weeks
-from .match import match
-from .timeutil import local_date
+from .match import _slot, caption_status, match
+from .timeutil import iso, local_date
 
 
 @dataclass
@@ -88,3 +88,38 @@ def run_audit(manifest, readings, state, durations, now) -> AuditReport:
         no_topic=variety.without_topic(posts, manifest.rules),
         other_posts=variety.unplanned_posts(matches, manifest.timezone),
     )
+
+
+def _failed_item(manifest, state, row, taken):
+    same = [it for it in manifest.items if (it.platform, it.account) == (row.platform, row.account)
+            and it.id not in taken]
+    by_id = [it for it in same if row.platform_id and row.platform_id in state.platform_ids.get(it.id, [])]
+    if len(by_id) == 1:
+        return by_id[0]
+    by_slot = [it for it in same if row.scheduled and _slot(it.scheduled) == _slot(row.scheduled)
+               and row.caption.strip() and caption_status(it, row)]
+    return by_slot[0] if len(by_slot) == 1 else None
+
+
+def evidence(manifest, readings, state, report):
+    read_at = {(r.platform, r.account): iso(r.read_at) if r.read_at else None for r in readings}
+    observations = {}
+    for m in report.matches:
+        if m.item is not None and m.observed is not None and m.how != "ambiguous":
+            o = m.observed
+            observations[m.item.id] = {"status": o.status, "platform_id": o.platform_id, "caption_ok": m.caption_ok,
+                                       "read_at": read_at.get((o.platform, o.account))}
+    for row in report.ghosts:
+        it = _failed_item(manifest, state, row, observations)
+        if it is not None:
+            observations[it.id] = {"status": "failed", "platform_id": row.platform_id,
+                                   "caption_ok": caption_status(it, row),
+                                   "read_at": read_at.get((row.platform, row.account))}
+    unsure = {m.item.id for m in report.ambiguous if m.item is not None}
+    complete = [r for r in readings if r.complete]
+    absent = sorted(
+        it.id for it in manifest.items
+        if it.id not in observations and it.id not in unsure
+        and any((r.platform, r.account) == (it.platform, it.account)
+                and r.covers(local_date(it.scheduled, manifest.timezone)) for r in complete))
+    return observations, absent

@@ -8,7 +8,7 @@ NEXT_STEP = {
     "reserved": "record it with the op next printed",
     "unknown": "read the platform and run reconcile",
     "submitted_ok": "nothing: it is done",
-    "caption_mismatch": "fix the caption on the platform and record caption-fixed",
+    "caption_mismatch": "fix the caption on the platform, then record caption-fixed or audit again",
     "scheduled_seen": "nothing: a reading shows it scheduled",
     "published_seen": "nothing: a reading shows it published",
     "failed": "tell the owner; retry needs their reason",

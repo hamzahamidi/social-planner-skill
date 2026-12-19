@@ -204,13 +204,15 @@ class GateRepro(unittest.TestCase):
             self.next()
         self.assertIn("still pending", ctx.exception.reason)
 
-    def test_A9_a_verified_item_later_failed_stays_verified(self):
-        """Expected after the fix: a failed or missing reading moves the item out of verified."""
+    def test_A9_a_verified_item_later_seen_failed_or_gone_leaves_the_done_states(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         self.record(first["item"], "uploaded", readback="Caption 0", platform_id="111")
-        self.apply({"cmd": "audit", "caption_ok_items": [], "live_matches": {}, "summary": {"missing": 1}})
-        self.assertIn("ig0", self.state.verified)
+        self.apply({"cmd": "audit", "observations": {"ig0": {"status": "failed", "platform_id": "111",
+                                                              "caption_ok": True, "read_at": None}}})
+        self.assertEqual(item_state(self.state, "ig0"), "failed")
+        self.clock.advance(120)
+        self.assertNotEqual(self.next()["item"], "ig0")
 
     def test_A14_unblock_must_name_a_restriction(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))

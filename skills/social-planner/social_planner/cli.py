@@ -6,13 +6,14 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from . import __version__, gate, render, store, variety
-from .audit import run_audit
+from .audit import evidence, run_audit
 from .drafts import run_drafts
 from .log import LogError, TornTail, append, log_path, read_log, stamp
 from .manifest import ManifestError, load_manifest
 from .match import match
 from .media import MediaError, Probe, ffprobe
 from .observed import ObservedError, load_reading, reading_problems
+from .lifecycle import fingerprint, item_state
 from .state import replay
 from .stories import story_weeks
 from .timeutil import iso
@@ -215,6 +216,7 @@ def _audit(ctx):
                  "live_matches": report.live_matches(), "caption_ok_items": report.caption_ok_items(),
                  "covered_items": sorted({m.item.id for m in report.matches if m.item is not None}),
                  "channels_read": sorted({(r.platform, r.account) for r in readings})}
+        entry["observations"], entry["absent"] = evidence(ctx.manifest, readings, ctx.state, report)
         if report.other_posts:
             entry["other_posts"] = variety.to_log(report.other_posts)
         append(ctx.log, entry, ctx.clock.now())
@@ -342,6 +344,7 @@ def _status(ctx):
         "blocks": [{k: v for k, v in b.items()} for b in s.blocks],
         "verified": sorted(s.verified),
         "planned": len(ctx.manifest.items),
+        "states": {it.id: item_state(s, it.id, fingerprint(it)) for it in ctx.manifest.items},
     }
     text = "\n".join([
         f"Session: {data['session'] or 'none'} ({data['session_meta_uploads']} Meta uploads in it)",

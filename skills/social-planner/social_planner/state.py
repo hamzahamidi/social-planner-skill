@@ -92,9 +92,36 @@ def _apply_audit(state: State, entry: dict) -> None:
     else:
         for item in ok:
             state.live_ok[item] = entry["ts"]
+    if "observations" in entry:
+        _apply_observations(state, entry)
+        return
     for item in ok:
         if state.items.get(item, {}).get("state", "planned") in ("planned", "ready", "submitted_ok"):
             _move(state, item, "scheduled_seen", entry)
+
+
+SEEN_FROM = ("planned", "ready", "submitted_ok", "scheduled_seen", "published_seen", "caption_mismatch")
+LIVE_STATES = ("submitted_ok", "scheduled_seen", "published_seen", "caption_mismatch")
+
+
+def _apply_observations(state: State, entry: dict) -> None:
+    for item, ob in entry["observations"].items():
+        current = state.items.get(item, {}).get("state", "planned")
+        if current not in SEEN_FROM + ("failed", "gone"):
+            continue
+        if ob["platform_id"]:
+            state.platform_ids.setdefault(item, [])
+            if ob["platform_id"] not in state.platform_ids[item]:
+                state.platform_ids[item].append(ob["platform_id"])
+        if ob["status"] == "failed":
+            _move(state, item, "failed", entry)
+        elif ob["caption_ok"] is False:
+            _move(state, item, "caption_mismatch", entry)
+        else:
+            _move(state, item, "published_seen" if ob["status"] == "published" else "scheduled_seen", entry)
+    for item in entry.get("absent", []):
+        if state.items.get(item, {}).get("state") in LIVE_STATES:
+            _move(state, item, "gone", entry)
     posts = entry.get("other_posts", [])
     if "channels_read" in entry:
         for platform, account in entry["channels_read"]:
