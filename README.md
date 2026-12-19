@@ -193,7 +193,7 @@ These rules can be overridden under `rules`, with their defaults:
 | `max_consecutive_per_topic` | off. `1` means the same topic never runs twice in a row |
 | `max_posts_per_day` | per platform, off by default, such as `{"youtube": 1}` |
 | `approval` | `"none"`. `"hash"` makes `next` require an approved plan. `validate` warns while it is `"none"`; `"hash"` becomes the default in the next minor release |
-| `link_quota` | off. `{"facebook": 8}` makes `next` refuse a ninth Facebook post with a link in one calendar month, counted across every manifest on the login. `validate` warns about a month that plans more than the [registry](docs/requirements.md) value either way |
+| `link_quota` | off. `{"facebook": 8}` makes `next` refuse a ninth Facebook post with a link in one calendar month, counted across every manifest on the login. Stories with a link do not count. `validate` warns about a month that plans more than the [registry](docs/requirements.md) value either way |
 | `max_topic_share` | off. `{"share": 0.6, "days": 14, "min_posts": 4}` caps a topic at 60% of any 14 days that hold at least 4 posts. `days` and `min_posts` default to those values |
 | `duration_limits` | per platform and kind, warnings only. See [platform notes](docs/platform-notes.md) |
 

@@ -164,7 +164,7 @@ def media_findings(it, info) -> list:
 def link_findings(manifest) -> list:
     counts = {}
     for it in manifest.items:
-        if it.link:
+        if it.counts_as_link_post:
             key = (it.platform, it.scheduled.astimezone(manifest.timezone).strftime("%Y-%m"))
             counts[key] = counts.get(key, 0) + 1
     found = []

@@ -629,7 +629,7 @@ def _reconcile(ctx):
         if outcome is None:
             lines.append(f"{it.id}: not settled; read the platform again with every status shown")
             continue
-        entry = {"cmd": "reconcile", "item": it.id, "platform": it.platform, "outcome": outcome, "link": bool(it.link),
+        entry = {"cmd": "reconcile", "item": it.id, "platform": it.platform, "outcome": outcome, "link": it.counts_as_link_post,
                  "counts": ctx.state.items[it.id]["state"] == "reserved",
                  "read_at": iso(max(r.read_at for r in fresh)), "fp": fingerprint(it)}
         if seen is not None and seen.platform_id:
