@@ -193,6 +193,23 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
     return entry
 
 
+RETRYABLE = ("absent", "failed", "gone", "refused", "rejected")
+
+
+def retry(manifest, state, item_id, reason) -> dict:
+    try:
+        item = manifest.by_id(item_id)
+    except KeyError:
+        raise Refusal(f"unknown item {item_id}")
+    if not reason or not reason.strip():
+        raise Refusal("a reason is required: quote the owner's instruction")
+    current = item_state(state, item.id, fingerprint(item))
+    if current not in RETRYABLE:
+        raise Refusal(f"{item.id} is {current}; retry only works on {', '.join(RETRYABLE)}. "
+                      f"Next step: {NEXT_STEP.get(current, 'next will issue it')}")
+    return {"cmd": "retry", "item": item.id, "from": current, "reason": reason.strip()}
+
+
 def unblock(state, reason, kind=None) -> dict:
     if not state.blocks:
         raise Refusal("no active block")

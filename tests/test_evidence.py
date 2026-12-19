@@ -131,5 +131,26 @@ class ReconcileTests(EvidenceTests):
         self.assertIn("fresh readings", out)
 
 
+    def test_retry_needs_the_owner_and_a_settled_state(self):
+        op = op_of(self.run_cli("next", "--apply")[1])
+        self.run_cli("record", "ig0", "--result", "error", "--message", "tab closed", "--op", op, "--apply")
+        code, out, _ = self.run_cli("retry", "ig0", "--reason", "owner: try again", "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("reconcile", out)
+        path = self.reading_now([seen("2026-12-16T19:00", "Caption 1")])
+        self.run_cli("reconcile", path, "--apply")
+        self.assertEqual(self.run_cli("retry", "ig0", "--reason", " ", "--apply")[0], 1)
+        self.assertEqual(self.run_cli("retry", "ig0", "--reason", "owner: post it again", "--apply")[0], 0)
+        self.assertIn("NEXT ig0", self.run_cli("next", "--apply")[1])
+
+    def test_an_upload_recorded_without_an_id_can_be_released_by_the_owner(self):
+        op = op_of(self.run_cli("next", "--apply")[1])
+        self.run_cli("record", "ig0", "--result", "uploaded", "--caption-readback", "Wrong", "--op", op, "--apply")
+        self.run_cli("record", "ig0", "--result", "draft-deleted", "--owner-approved", "--apply")
+        self.run_cli("unblock", "--kind", "caption-mismatch", "--reason", "owner deleted it", "--apply")
+        self.clock.advance(120)
+        self.assertIn("NEXT ig0", self.run_cli("next", "--apply")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

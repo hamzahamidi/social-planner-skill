@@ -57,6 +57,9 @@ def build_parser():
                        ("drafts", "list drafts that can be deleted, with their replacement")):
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
+    p = sub.add_parser("retry", parents=[common], help="put an absent, failed or gone item back, on the owner's word")
+    p.add_argument("item")
+    p.add_argument("--reason", required=True)
     p = sub.add_parser("reconcile", parents=[common], help="settle reserved or unknown items from fresh readings")
     p.add_argument("observed", nargs="+", help="observed JSON files read after the upload")
     p = sub.add_parser("stories", parents=[common], help="Story coverage per week")
@@ -461,6 +464,14 @@ def _migrate(ctx, now):
     return 0
 
 
+def _retry(ctx):
+    entry = gate.retry(ctx.manifest, ctx.state, ctx.args.item, ctx.args.reason)
+    written = ctx.write(entry)
+    if ctx.args.apply:
+        ctx.emit(f"{written['item']} is ready again ({written['from']}): {written['reason']}", written)
+    return 0
+
+
 def _reconcile(ctx):
     now = ctx.clock.now()
     readings = ctx.readings()
@@ -523,9 +534,9 @@ def _log(ctx):
 COMMANDS = {
     "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log, "doctor": _doctor,
-    "reconcile": _reconcile,
+    "reconcile": _reconcile, "retry": _retry,
 }
-STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile"}
+STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}
 
 
