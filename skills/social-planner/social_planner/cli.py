@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from . import __version__, gate, render, store, variety
-from .audit import evidence, run_audit
+from .audit import _failed_item, evidence, run_audit
 from .drafts import run_drafts
 from .log import LogError, TornTail, append, log_path, read_log, stamp
 from .manifest import ManifestError, load_manifest
@@ -16,11 +16,13 @@ from .observed import ObservedError, load_reading, reading_problems
 from .lifecycle import fingerprint, item_state
 from .state import replay
 from .stories import story_weeks
-from .timeutil import iso
+from .timeutil import iso, local_date
 from .validate import validate
 
 
 AUDIT_MAX_AGE_HOURS = 24
+RECONCILE_MAX_AGE_HOURS = 1
+ABSENT_AFTER = timedelta(minutes=15)
 
 
 class SystemClock:
@@ -55,6 +57,8 @@ def build_parser():
                        ("drafts", "list drafts that can be deleted, with their replacement")):
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("observed", nargs="+", help="observed JSON files, one per platform screen")
+    p = sub.add_parser("reconcile", parents=[common], help="settle reserved or unknown items from fresh readings")
+    p.add_argument("observed", nargs="+", help="observed JSON files read after the upload")
     p = sub.add_parser("stories", parents=[common], help="Story coverage per week")
     p.add_argument("observed", nargs="*")
     p = sub.add_parser("mix", parents=[common], help="posts per topic per week")
@@ -170,7 +174,7 @@ class Context:
         if store.ledger_copy(entry):
             copy = dict(entry)
             copy["manifest"] = str(self.manifest.path)
-            if entry["cmd"] == "record":
+            if entry["cmd"] in ("record", "reconcile"):
                 copy["session"] = self.state.session["id"] if self.state.session else None
             store.ensure_home(self.home)
             append(self.ledger, copy, now)
@@ -457,6 +461,59 @@ def _migrate(ctx, now):
     return 0
 
 
+def _reconcile(ctx):
+    now = ctx.clock.now()
+    readings = ctx.readings()
+    problems = [p for r in readings for p in reading_problems(ctx.manifest, r, now, RECONCILE_MAX_AGE_HOURS)]
+    if problems:
+        raise gate.Refusal("reconcile needs fresh readings: " + "; ".join(problems))
+    targets = [it for it in ctx.manifest.items if item_state(ctx.state, it.id) in ("reserved", "unknown")]
+    if not targets:
+        raise gate.Refusal("nothing to reconcile: no item is reserved or unknown")
+    matches = {m.item.id: m for m in match(ctx.manifest, readings, ctx.state, ctx.durations())
+               if m.item is not None and m.observed is not None and m.how != "ambiguous"}
+    failed = {}
+    for r in readings:
+        for row in r.items:
+            if row.status == "failed":
+                it = _failed_item(ctx.manifest, ctx.state, row, failed)
+                if it is not None:
+                    failed[it.id] = row
+    entries, lines = [], []
+    for it in targets:
+        since = datetime.fromisoformat(ctx.state.items[it.id]["since"])
+        fresh = [r for r in readings if (r.platform, r.account) == (it.platform, it.account)
+                 and r.read_at and r.read_at >= since]
+        outcome, seen = None, None
+        if it.id in matches and fresh:
+            seen = matches[it.id].observed
+            ok = matches[it.id].caption_ok
+            outcome = "found_ok" if ok else "found_mismatch" if ok is False else None
+        elif it.id in failed and fresh:
+            seen, outcome = failed[it.id], "failed"
+        elif any(r.complete and r.read_at >= since + ABSENT_AFTER
+                 and r.covers(local_date(it.scheduled, ctx.manifest.timezone)) for r in fresh):
+            outcome = "absent"
+        if outcome is None:
+            lines.append(f"{it.id}: not settled; read the platform again with every status shown")
+            continue
+        entry = {"cmd": "reconcile", "item": it.id, "platform": it.platform, "outcome": outcome,
+                 "counts": ctx.state.items[it.id]["state"] == "reserved",
+                 "read_at": iso(max(r.read_at for r in fresh)), "fp": fingerprint(it)}
+        if seen is not None and seen.platform_id:
+            entry["platform_id"] = seen.platform_id
+        if ctx.state.pending and ctx.state.pending["item"] == it.id and ctx.state.pending.get("op"):
+            entry["op"] = ctx.state.pending["op"]
+        if outcome == "found_mismatch":
+            entry["block"] = {"kind": "caption-mismatch", "item": it.id}
+        entries.append(entry)
+        lines.append(f"{it.id}: {outcome}")
+    for entry in entries:
+        ctx.write(entry)
+    ctx.emit("\n".join(lines), {"settled": entries, "dry_run": not ctx.args.apply})
+    return 0 if len(entries) == len(targets) else 1
+
+
 def _log(ctx):
     tail = ctx.entries[-ctx.args.tail:] if ctx.args.tail else ctx.entries
     ctx.emit("\n".join(json.dumps(e, ensure_ascii=False) for e in tail) or "Log is empty.", {"entries": tail})
@@ -466,8 +523,9 @@ def _log(ctx):
 COMMANDS = {
     "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
     "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log, "doctor": _doctor,
+    "reconcile": _reconcile,
 }
-STATE_CHANGING = {"session", "next", "record", "unblock"}
+STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}
 
 

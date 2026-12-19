@@ -73,5 +73,63 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(self.states()["ig0"], "published_seen")
 
 
+
+class ReconcileTests(EvidenceTests):
+    def reading_now(self, rows, complete=True, minutes_after=20):
+        self.clock.advance(minutes_after * 60)
+        data = reading("instagram", rows)
+        data["read_at"] = self.clock.now().isoformat()
+        data["complete"] = complete
+        return str(write_json(self.dir, "now.json", data))
+
+    def status(self):
+        return json.loads(self.run_cli("status", "--json")[1])
+
+    def test_a_reserved_item_found_live_is_settled_and_counted(self):
+        self.run_cli("next", "--apply")
+        path = self.reading_now([seen("2026-12-15T19:00", "Caption 0", platform_id="777")])
+        code, out, _ = self.run_cli("reconcile", path, "--apply")
+        self.assertEqual(code, 0, out)
+        status = self.status()
+        self.assertEqual((status["states"]["ig0"], status["pending"], status["meta_uploads_24h"]),
+                         ("submitted_ok", None, 1))
+        self.clock.advance(120)
+        self.assertIn("NEXT ig1", self.run_cli("next", "--apply")[1])
+
+    def test_an_unknown_error_found_live_lifts_the_unknown_block(self):
+        op = op_of(self.run_cli("next", "--apply")[1])
+        self.run_cli("record", "ig0", "--result", "error", "--message", "spinner never stopped", "--op", op, "--apply")
+        self.assertIn("unknown", [b["kind"] for b in self.status()["blocks"]])
+        path = self.reading_now([seen("2026-12-15T19:00", "Caption 0")])
+        self.assertEqual(self.run_cli("reconcile", path, "--apply")[0], 0)
+        status = self.status()
+        self.assertEqual((status["states"]["ig0"], status["blocks"], status["meta_uploads_24h"]),
+                         ("submitted_ok", [], 1))
+
+    def test_an_item_absent_from_a_complete_reading_becomes_absent_and_is_not_reissued(self):
+        op = op_of(self.run_cli("next", "--apply")[1])
+        self.run_cli("record", "ig0", "--result", "error", "--message", "tab closed", "--op", op, "--apply")
+        path = self.reading_now([seen("2026-12-16T19:00", "Caption 1")])
+        self.assertEqual(self.run_cli("reconcile", path, "--apply")[0], 0)
+        self.assertEqual(self.status()["states"]["ig0"], "absent")
+        self.assertIn("NEXT ig1", self.run_cli("next", "--apply")[1])
+
+    def test_an_incomplete_or_early_reading_settles_nothing(self):
+        self.run_cli("next", "--apply")
+        path = self.reading_now([seen("2026-12-16T19:00", "Caption 1")], complete=True, minutes_after=5)
+        self.assertEqual(self.run_cli("reconcile", path, "--apply")[0], 1)
+        path = self.reading_now([seen("2026-12-16T19:00", "Caption 1")], complete=False)
+        self.assertEqual(self.run_cli("reconcile", path, "--apply")[0], 1)
+        self.assertEqual(self.status()["states"]["ig0"], "reserved")
+
+    def test_a_stale_reading_is_refused(self):
+        self.run_cli("next", "--apply")
+        path = self.reading_now([seen("2026-12-15T19:00", "Caption 0")])
+        self.clock.advance(2 * 3600)
+        code, out, _ = self.run_cli("reconcile", path, "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("fresh readings", out)
+
+
 if __name__ == "__main__":
     unittest.main()

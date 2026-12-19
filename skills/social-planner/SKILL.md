@@ -27,6 +27,7 @@ The log `planner-log.jsonl` sits next to the manifest, and Meta pacing sits in a
 | A reel goes to both Facebook and Instagram | Make two separate uploads, one platform each. Never use one composer for both. That is where captions get dropped. If it already happened, read both posts and run `audit --apply`: a post whose caption matches counts as done, and a mismatch goes to the owner. |
 | Drafts clutter the planner | Run `drafts`, show the list, and wait for an explicit yes naming those drafts. "Clean up when you can" is not a yes. Delete in the UI, then record each one with `--owner-approved`. |
 | A "Failed to publish" row sits on a day | That day is not covered. Report it as a gap. |
+| You do not know whether an upload saved (crash, closed tab, spinner, timeout) | Record it as an error with the default `--outcome unknown`. Then read the platform with every status shown, at least 15 minutes after `next`, and run `reconcile <observed files> --apply`. It marks the item found, failed or absent and never uploads anything. Never upload the item again yourself. |
 | A command says another planner command holds the lock | Wait and run it again. Never delete the lock file. If the owner confirms the other process is gone, they can tell you to run `doctor --break-lock --reason "<their words>" --apply`. |
 | A command says entries predate the login ledger | Run `doctor --migrate --apply` once, between sessions, then carry on. |
 
@@ -84,6 +85,7 @@ record ID --result caption-fixed --caption-readback-file FILE --apply
 record ID --result draft-deleted --platform-id DRAFT_ID --owner-approved --apply
 unblock --reason "owner's words" [--kind restriction|unknown|auth|caption-mismatch] --apply
 status
+reconcile OBSERVED.json... [--apply]
 log [--tail N]
 doctor [--migrate | --repair | --break-lock --reason "owner's words"] [--apply]
 ```

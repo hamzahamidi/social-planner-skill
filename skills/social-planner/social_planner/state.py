@@ -134,7 +134,31 @@ def _apply_observations(state: State, entry: dict) -> None:
 
 
 KNOWN = {"session-start", "session-end", "next", "record", "unblock", "audit", "refused", "drafts", "migrated",
-         "lock-broken", "repaired"}
+         "lock-broken", "repaired", "reconcile", "retry"}
+
+RECONCILED = {"found_ok": "submitted_ok", "found_mismatch": "caption_mismatch", "failed": "failed",
+              "absent": "absent"}
+
+
+def _apply_reconcile(state: State, entry: dict) -> None:
+    item = entry["item"]
+    if state.pending and state.pending["item"] == item and (
+            not state.pending.get("op") or not entry.get("op") or entry["op"] == state.pending["op"]):
+        state.pending = None
+    if entry.get("counts") and entry.get("platform") in META_PLATFORMS:
+        state.meta_uploads.append({"ts": _ts(entry), "session": entry.get("session"), "item": item})
+    if entry.get("platform_id"):
+        state.platform_ids.setdefault(item, [])
+        if entry["platform_id"] not in state.platform_ids[item]:
+            state.platform_ids[item].append(entry["platform_id"])
+    if entry["outcome"] in ("found_ok", "found_mismatch"):
+        state.uploaded.setdefault(item, set()).add(entry.get("platform_id") or "?")
+    state.blocks = [b for b in state.blocks if not (b["kind"] == "unknown" and b.get("item") == item)]
+    if entry.get("block"):
+        block = dict(entry["block"])
+        block["ts"] = entry["ts"]
+        state.blocks.append(block)
+    _move(state, item, RECONCILED[entry["outcome"]], entry, fp=entry.get("fp"))
 
 
 def last_upload(state: State):
@@ -156,6 +180,8 @@ def replay(entries: list) -> State:
                              "manifest": entry.get("manifest"), "fp": entry.get("fp")}
         elif cmd == "record":
             _apply_record(state, entry)
+        elif cmd == "reconcile":
+            _apply_reconcile(state, entry)
         elif cmd == "unblock":
             kind = entry.get("kind")
             state.blocks = [b for b in state.blocks if kind and b["kind"] != kind]

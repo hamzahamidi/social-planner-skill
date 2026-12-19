@@ -195,8 +195,8 @@ class GateRepro(unittest.TestCase):
         self.assertEqual(len(self.state.meta_uploads), 1)
         self.assertEqual(item_state(self.state, "ig0"), "changed")
 
-    def test_A8_a_pending_item_found_live_by_an_audit_still_blocks_next(self):
-        """Expected after the fix: reconcile can settle a pending item from evidence."""
+    def test_A8_an_audit_never_settles_a_reservation(self):
+        """reconcile settles it instead: see tests/test_evidence.py."""
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         self.next()
         self.apply({"cmd": "audit", "caption_ok_items": ["ig0"], "live_matches": {"ig0": "123"}})
