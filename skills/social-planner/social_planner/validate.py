@@ -4,7 +4,7 @@ from typing import Optional
 
 from . import requirements, textlimits, variety
 from .lifecycle import DONE, fingerprint, item_state
-from .media import MediaError, sha256
+from .media import UNPROBED, MediaError, sha256
 from .timeutil import local_time_problem
 
 
@@ -66,6 +66,8 @@ def validate(manifest, state, now: datetime, probe) -> list:
             add("error", it, "render has no duration or no size")
         if info.video_codec is None and it.kind != "post":
             add("error", it, "render has no video stream")
+        for level, message in media_findings(it, info):
+            add(level, it, message)
         limit = manifest.rules.duration_limit(it.platform, it.kind)
         if limit is not None and info.duration_s > limit:
             entry = requirements.duration_entry(it.platform, it.kind, limit)
@@ -100,4 +102,51 @@ def text_findings(it) -> list:
             found.append((level_of(entry), f"{field_name} has {count} {unit}, over {entry.value} ({entry.cite()})"))
         if it.platform == "youtube" and ("<" in text or ">" in text):
             found.append((level_of(entry), f"{field_name} contains < or >, which YouTube refuses ({entry.cite()})"))
+    return found
+
+
+def media_findings(it, info) -> list:
+    if it.kind == "post" or info.video_codec in (None, UNPROBED):
+        return []
+    found, unchecked = [], []
+
+    def report(entry, message):
+        found.append((level_of(entry), f"{message} ({entry.cite()})"))
+
+    entry = requirements.find("audio_present", it.platform, it.kind)
+    if entry:
+        if info.has_audio is None:
+            unchecked.append(entry.id)
+        elif not info.has_audio:
+            report(entry, "render has no audio stream")
+    entry = requirements.find("first_second_not_black", it.platform, it.kind)
+    if entry:
+        if info.black_start is None:
+            unchecked.append(entry.id)
+        elif info.black_start:
+            report(entry, "the first second of the render is black")
+    entry = requirements.find("video_format", it.platform, it.kind)
+    if entry:
+        rule = entry.value
+        if info.video_codec not in rule["codecs"]:
+            report(entry, f"video codec {info.video_codec} is not {' or '.join(rule['codecs'])}")
+        if info.fps is None:
+            unchecked.append(entry.id + " (frame rate)")
+        elif not rule["fps"][0] <= info.fps <= rule["fps"][1]:
+            report(entry, f"{info.fps:.2f} fps is outside {rule['fps'][0]} to {rule['fps'][1]}")
+        if "width_max" in rule and info.width and info.width > rule["width_max"]:
+            report(entry, f"{info.width} px wide is over {rule['width_max']}")
+    entry = requirements.find("aspect_range", it.platform, it.kind)
+    if entry and info.width and info.height:
+        ratio = info.width / info.height
+        if not entry.value[0] <= ratio <= entry.value[1]:
+            report(entry, f"aspect {ratio:.3f} is outside {entry.value[0]} to {entry.value[1]}")
+    entry = requirements.find("duration_range", it.platform, it.kind)
+    if entry and not entry.value[0] <= info.duration_s <= entry.value[1]:
+        report(entry, f"{info.duration_s:.1f} s is outside {entry.value[0]} to {entry.value[1]} s")
+    entry = requirements.find("size_max_mb", it.platform, it.kind)
+    if entry and info.size_bytes > entry.value * 1024 * 1024:
+        report(entry, f"{info.size_bytes / 1048576:.0f} MB is over {entry.value} MB")
+    if unchecked:
+        found.append(("warning", "not checked, FFmpeg could not measure it: " + ", ".join(unchecked)))
     return found

@@ -28,6 +28,20 @@ class FfprobeLiveTests(unittest.TestCase):
         self.assertEqual(probe.video_codec, "h264")
         self.assertEqual((probe.width, probe.height), (64, 64))
         self.assertGreater(probe.size_bytes, 0)
+        self.assertEqual((probe.has_audio, probe.black_start), (False, True))
+
+    def test_live_audio_frame_rate_and_a_coloured_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "clip.mp4"
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=2:r=25",
+                 "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-shortest",
+                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(clip)],
+                check=True,
+            )
+            probe = ffprobe(clip)
+        self.assertEqual((probe.has_audio, probe.black_start), (True, False))
+        self.assertAlmostEqual(probe.fps, 25.0, places=1)
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ from .drafts import run_drafts
 from .log import SCHEMA, LogError, TornTail, append, log_path, read_log, stamp
 from .manifest import ManifestError, load_manifest
 from .match import match
-from .media import MediaError, Probe, ffprobe
+from .media import UNPROBED, MediaError, Probe, ffprobe
 from .observed import ObservedError, load_reading, reading_problems
 from .lifecycle import ATTENTION, DONE, NEXT_STEP, fingerprint, item_state
 from .state import replay
@@ -200,7 +200,7 @@ class Context:
 
 
 def _unprobed(path):
-    return Probe(duration_s=1.0, size_bytes=1, video_codec="unchecked", width=None, height=None)
+    return Probe(duration_s=1.0, size_bytes=1, video_codec=UNPROBED, width=None, height=None)
 
 
 def _validate(ctx):

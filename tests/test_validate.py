@@ -17,7 +17,8 @@ def fake_probe(durations):
         name = Path(path).name
         if name not in durations:
             raise MediaError(f"{name}: unreadable")
-        return Probe(duration_s=durations[name], size_bytes=1000, video_codec="h264", width=1080, height=1920)
+        return Probe(duration_s=durations[name], size_bytes=1000, video_codec="h264", width=1080, height=1920,
+                     has_audio=True, fps=30.0, black_start=False)
     return run
 
 
@@ -38,6 +39,33 @@ class ValidateTests(unittest.TestCase):
 
     def messages(self, findings, level=None):
         return [f"{f.item}: {f.message}" for f in findings if level is None or f.level == level]
+
+    def probed(self, items, **measures):
+        m = load_manifest(write_manifest(self.dir, items))
+        base = dict(duration_s=20.0, size_bytes=1000, video_codec="h264", width=1080, height=1920, has_audio=True,
+                    fps=30.0, black_start=False)
+        base.update(measures)
+        return self.messages(validate(m, State(), NOW, lambda path: Probe(**base)))
+
+    def test_media_checks_cite_the_registry(self):
+        reel = [item("a", render="a.mp4")]
+        self.assertIn("a: render has no audio stream (meta.video.audio_present, policy, any path)",
+                      self.probed(reel, has_audio=False))
+        self.assertIn("a: the first second of the render is black (meta.video.first_second_not_black, policy, any path)",
+                      self.probed(reel, black_start=True))
+        self.assertTrue(any("video codec vp9 is not h264 or hevc (instagram.reel.video" in m
+                            for m in self.probed(reel, video_codec="vp9")))
+        self.assertTrue(any("120.00 fps is outside 23 to 60" in m for m in self.probed(reel, fps=120.0)))
+
+    def test_a_four_minute_short_cites_the_youtube_entry(self):
+        short = [item("a", platform="youtube", kind="short", title="T", render="a.mp4")]
+        self.assertTrue(any("240.0 s is over the 180 s limit for a youtube short (youtube.short.duration_max" in m
+                            for m in self.probed(short, duration_s=240.0)))
+
+    def test_a_measurement_ffmpeg_could_not_take_is_not_a_pass(self):
+        found = self.probed([item("a", render="a.mp4")], has_audio=None, black_start=None, fps=None)
+        self.assertTrue(any(m.startswith("a: not checked, FFmpeg could not measure it: meta.video.audio_present")
+                            for m in found))
 
     def test_clean_manifest_has_no_findings(self):
         self.assertEqual(self.run_validate([item("a", render="a.mp4"), item("b", render="b.mp4")]), [])
