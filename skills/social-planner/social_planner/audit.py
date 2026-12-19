@@ -131,10 +131,12 @@ def evidence(manifest, readings, state, report):
                                    "caption_ok": caption_status(it, row),
                                    "read_at": read_at.get((row.platform, row.account))}
     unsure = {m.item.id for m in report.ambiguous if m.item is not None}
-    complete = [r for r in readings if r.complete]
-    absent = sorted(
-        it.id for it in manifest.items
-        if it.id not in observations and it.id not in unsure
-        and any((r.platform, r.account) == (it.platform, it.account)
-                and r.covers(local_date(it.scheduled, manifest.timezone)) for r in complete))
+    absent = {}
+    for it in manifest.items:
+        if it.id in observations or it.id in unsure:
+            continue
+        covering = [r for r in readings if r.complete and r.read_at and (r.platform, r.account) == (it.platform, it.account)
+                    and r.covers(local_date(it.scheduled, manifest.timezone))]
+        if covering:
+            absent[it.id] = iso(min(r.read_at for r in covering))
     return observations, absent

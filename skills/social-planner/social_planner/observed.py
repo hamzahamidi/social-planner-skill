@@ -146,6 +146,9 @@ def reading_problems(manifest, reading, now, max_age_hours) -> list:
     problems = []
     if reading.read_at is None:
         problems.append(f"{reading.platform} {reading.account}: no read_at, so its age is unknown")
+    elif reading.read_at > now + timedelta(minutes=5):
+        problems.append(f"{reading.platform} {reading.account}: read_at {reading.read_at.isoformat()} is in the "
+                        "future; write the time you read the screen")
     elif now - reading.read_at > timedelta(hours=max_age_hours):
         problems.append(f"{reading.platform} {reading.account}: read at {reading.read_at.isoformat()}, "
                         f"more than {max_age_hours} h ago; read the platform again")

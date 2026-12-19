@@ -13,7 +13,7 @@ from .manifest import ManifestError, load_manifest
 from .match import match
 from .media import MediaError, Probe, ffprobe
 from .observed import ObservedError, load_reading, reading_problems
-from .lifecycle import ATTENTION, NEXT_STEP, fingerprint, item_state
+from .lifecycle import ATTENTION, DONE, NEXT_STEP, fingerprint, item_state
 from .state import replay
 from .stories import story_weeks
 from .timeutil import iso, local_date
@@ -349,11 +349,11 @@ def _status(ctx):
         "meta_uploads_24h": sum(1 for u in s.meta_uploads if (now - u["ts"]).total_seconds() < 86400),
         "pending": s.pending["item"] if s.pending else None,
         "blocks": [{k: v for k, v in b.items()} for b in s.blocks],
-        "verified": sorted(s.verified),
         "planned": len(ctx.manifest.items),
         "states": {it.id: item_state(s, it.id, fingerprint(it)) for it in ctx.manifest.items},
         "next_meta_upload": _next_meta_time(s, ctx.manifest.rules, now),
     }
+    data["verified"] = sorted(i for i, st in data["states"].items() if st in DONE)
     counts = {}
     for st in data["states"].values():
         counts[st] = counts.get(st, 0) + 1
@@ -369,7 +369,7 @@ def _status(ctx):
           if data["lease_expired"] else []),
         *([f"Meta login reserved by {other['item']} from {other.get('manifest')}"] if other else []),
         "Blocks: " + (", ".join(f"{b['kind']} on {b.get('item')}" for b in s.blocks) or "none"),
-        f"Verified: {len(s.verified)} of {data['planned']} planned posts",
+        f"Verified: {len(data['verified'])} of {data['planned']} planned posts",
         "States: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())),
         *([f"Next Meta upload allowed at {data['next_meta_upload']}"] if data["next_meta_upload"] else []),
         *(["Needs attention:"] + [f"  {i}: {st}; {NEXT_STEP[st]}" for i, st in attention] if attention else []),
@@ -502,8 +502,9 @@ def _reconcile(ctx):
     targets = [it for it in ctx.manifest.items if item_state(ctx.state, it.id) in ("reserved", "unknown")]
     if not targets:
         raise gate.Refusal("nothing to reconcile: no item is reserved or unknown")
-    matches = {m.item.id: m for m in match(ctx.manifest, readings, ctx.state, ctx.durations())
-               if m.item is not None and m.observed is not None and m.how != "ambiguous"}
+    found = match(ctx.manifest, readings, ctx.state, ctx.durations())
+    matches = {m.item.id: m for m in found if m.item is not None and m.observed is not None and m.how != "ambiguous"}
+    unsure = {m.item.id for m in found if m.item is not None and m.how == "ambiguous"}
     failed = {}
     for r in readings:
         for row in r.items:
@@ -523,7 +524,7 @@ def _reconcile(ctx):
             outcome = "found_ok" if ok else "found_mismatch" if ok is False else None
         elif it.id in failed and fresh:
             seen, outcome = failed[it.id], "failed"
-        elif any(r.complete and r.read_at >= since + ABSENT_AFTER
+        elif it.id not in unsure and any(r.complete and r.read_at >= since + ABSENT_AFTER
                  and r.covers(local_date(it.scheduled, ctx.manifest.timezone)) for r in fresh):
             outcome = "absent"
         if outcome is None:

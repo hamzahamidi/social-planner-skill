@@ -73,6 +73,29 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(self.states()["ig0"], "published_seen")
 
 
+    def test_a_reading_taken_before_the_upload_is_not_evidence_about_it(self):
+        data = reading("instagram", [seen("2026-12-16T19:00", "Caption 1")])
+        data["read_at"] = self.clock.now().isoformat()
+        data["complete"] = True
+        early = str(write_json(self.dir, "early.json", data))
+        self.clock.advance(60)
+        self.upload("ig0", "Caption 0", "111")
+        self.run_cli("audit", early, "--apply")
+        self.assertEqual(self.states()["ig0"], "submitted_ok")
+
+    def test_verified_counts_only_items_still_done(self):
+        self.upload("ig0", "Caption 0", "111")
+        self.assertIn("Verified: 1 of 3", self.run_cli("status")[1])
+        self.audit([seen("2026-12-15T19:00", "Caption 0", status="failed", platform_id="111")])
+        self.assertIn("Verified: 0 of 3", self.run_cli("status")[1])
+
+    def test_a_reading_dated_in_the_future_is_refused(self):
+        data = reading("instagram", [seen("2026-12-15T19:00", "Caption 0")])
+        data["read_at"] = "2026-12-15T10:00:00+01:00"
+        code, out, _ = self.run_cli("audit", str(write_json(self.dir, "future.json", data)), "--apply")
+        self.assertEqual(code, 1)
+        self.assertIn("in the future", out)
+
 
 class ReconcileTests(EvidenceTests):
     def reading_now(self, rows, complete=True, minutes_after=20):
@@ -119,6 +142,13 @@ class ReconcileTests(EvidenceTests):
         path = self.reading_now([seen("2026-12-16T19:00", "Caption 1")], complete=True, minutes_after=5)
         self.assertEqual(self.run_cli("reconcile", path, "--apply")[0], 1)
         path = self.reading_now([seen("2026-12-16T19:00", "Caption 1")], complete=False)
+        self.assertEqual(self.run_cli("reconcile", path, "--apply")[0], 1)
+        self.assertEqual(self.status()["states"]["ig0"], "reserved")
+
+    def test_a_reserved_item_with_two_candidate_rows_stays_unsettled(self):
+        self.run_cli("next", "--apply")
+        path = self.reading_now([seen("2026-12-15T19:00", "", duration_s=None),
+                                 seen("2026-12-15T19:00", "", duration_s=None)])
         self.assertEqual(self.run_cli("reconcile", path, "--apply")[0], 1)
         self.assertEqual(self.status()["states"]["ig0"], "reserved")
 

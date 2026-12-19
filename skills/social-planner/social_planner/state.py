@@ -104,10 +104,15 @@ SEEN_FROM = ("planned", "ready", "submitted_ok", "scheduled_seen", "published_se
 LIVE_STATES = ("submitted_ok", "scheduled_seen", "published_seen", "caption_mismatch")
 
 
+def _older_than_state(state: State, item: str, read_at) -> bool:
+    since = state.items.get(item, {}).get("since")
+    return bool(read_at and since and datetime.fromisoformat(read_at) < datetime.fromisoformat(since))
+
+
 def _apply_observations(state: State, entry: dict) -> None:
     for item, ob in entry["observations"].items():
         current = state.items.get(item, {}).get("state", "planned")
-        if current not in SEEN_FROM + ("failed", "gone"):
+        if current not in SEEN_FROM + ("failed", "gone") or _older_than_state(state, item, ob.get("read_at")):
             continue
         if ob["platform_id"]:
             state.platform_ids.setdefault(item, [])
@@ -119,8 +124,11 @@ def _apply_observations(state: State, entry: dict) -> None:
             _move(state, item, "caption_mismatch", entry)
         else:
             _move(state, item, "published_seen" if ob["status"] == "published" else "scheduled_seen", entry)
-    for item in entry.get("absent", []):
-        if state.items.get(item, {}).get("state") in LIVE_STATES:
+    absent = entry.get("absent", {})
+    if isinstance(absent, list):
+        absent = dict.fromkeys(absent)
+    for item, read_at in absent.items():
+        if state.items.get(item, {}).get("state") in LIVE_STATES and not _older_than_state(state, item, read_at):
             _move(state, item, "gone", entry)
     posts = entry.get("other_posts", [])
     if "channels_read" in entry:

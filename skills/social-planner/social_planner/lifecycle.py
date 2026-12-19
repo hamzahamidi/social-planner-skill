@@ -3,6 +3,7 @@ import json
 
 ISSUABLE = ("planned", "ready")
 SUBMITTED = ("submitted_ok", "caption_mismatch", "scheduled_seen", "published_seen")
+DONE = ("submitted_ok", "scheduled_seen", "published_seen")
 ATTENTION = ("unknown", "caption_mismatch", "failed", "gone", "absent", "refused", "rejected", "changed")
 
 NEXT_STEP = {
