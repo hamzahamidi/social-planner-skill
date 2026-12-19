@@ -103,6 +103,7 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
         candidates = [
             it for it in sorted(manifest.items, key=lambda i: i.scheduled)
             if issuable(state, it.id) and it.scheduled > now and (platform is None or it.platform == platform)
+            and not (it.expires and it.expires <= now)
         ]
         if not candidates:
             raise Refusal("nothing left to upload")
@@ -133,6 +134,8 @@ def _named_item(manifest, state, now, platform, item_id):
         raise Refusal(f"{item_id} is on {chosen.platform}, not {platform}")
     if chosen.scheduled <= now:
         raise Refusal(f"{item_id} was scheduled for a time that has passed")
+    if chosen.expires and chosen.expires <= now:
+        raise Refusal(f"{item_id} expired at {chosen.expires.isoformat()}; tell the owner")
     return chosen
 
 

@@ -78,6 +78,18 @@ class GateTests(unittest.TestCase):
         self.start()
         self.assertEqual(self.next()["item"], "fb0")
 
+    def test_an_item_expires_at_the_minute(self):
+        self.manifest = load_manifest(write_manifest(self.dir, [
+            item("old", scheduled="2026-12-20T19:00", caption="O", expires="2026-12-14T10:01"),
+            item("new", scheduled="2026-12-21T19:00", caption="N")]))
+        self.start()
+        self.clock.advance(59)
+        self.assertEqual(self.next(item_id="old")["item"], "old")
+        self.entries.pop()
+        self.clock.advance(1)
+        self.assertRefused(lambda: self.next(item_id="old"), "old expired at 2026-12-14T10:01:00+01:00")
+        self.assertEqual(self.next()["item"], "new")
+
     def test_next_needs_open_session_for_meta(self):
         self.assertRefused(self.next, "no open session")
 

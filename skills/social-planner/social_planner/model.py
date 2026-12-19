@@ -59,6 +59,7 @@ class Item:
     link: Optional[str]
     replaces: Optional[str]
     topic: Optional[str] = None
+    expires: Optional[datetime] = None
 
     @property
     def is_story(self) -> bool:

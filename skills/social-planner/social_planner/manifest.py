@@ -10,7 +10,7 @@ from .timeutil import parse_local
 
 ITEM_KEYS = {
     "id", "group", "platform", "account", "kind", "render", "caption", "caption_file",
-    "title", "language", "scheduled", "link", "story", "replaces", "topic",
+    "title", "language", "scheduled", "link", "story", "replaces", "topic", "expires",
 }
 TOP_KEYS = {"version", "timezone", "rules", "items", "accounts"}
 LOGIN_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -99,6 +99,12 @@ def _load_item(raw, base, tz, problems):
     if topic is not None and (not isinstance(topic, str) or not topic.strip()):
         problems.append(f"{label}: topic must be text")
         topic = None
+    expires = None
+    if raw.get("expires") is not None:
+        try:
+            expires = parse_local(str(raw["expires"]), tz)
+        except (ValueError, TypeError):
+            problems.append(f"{label}: expires {raw.get('expires')!r} is not an ISO date and time")
     render = raw.get("render")
     return Item(
         id=item_id or "",
@@ -114,6 +120,7 @@ def _load_item(raw, base, tz, problems):
         link=raw.get("link"),
         replaces=raw.get("replaces"),
         topic=topic.strip() if topic else None,
+        expires=expires,
     )
 
 

@@ -136,6 +136,7 @@ The drafts list offers one stale draft for deletion, with its replacement. Delet
 | `title` | no | YouTube title, checked in the read-back |
 | `link` | no | `validate` checks the caption contains it. On a Story it marks a link sticker, which you post by hand |
 | `topic` | no | What the post is about, such as a product or series. The variety rules count it |
+| `expires` | no | Local time after which `next` never issues the item, such as the end of an offer |
 | `replaces` | no | Id of the item this one replaces, so its old draft can be listed |
 
 ### Logins
