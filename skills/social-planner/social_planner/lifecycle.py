@@ -1,4 +1,8 @@
+import hashlib
+import json
+
 ISSUABLE = ("planned", "ready")
+SUBMITTED = ("submitted_ok", "caption_mismatch", "scheduled_seen", "published_seen")
 
 NEXT_STEP = {
     "reserved": "record it with the op next printed",
@@ -24,8 +28,19 @@ def error_state(entry: dict) -> str:
     return {"composer-refused": "refused", "content-rejected": "rejected"}.get(entry.get("class"), "ready")
 
 
-def item_state(state, item_id: str) -> str:
-    return state.items.get(item_id, {}).get("state", "planned")
+def fingerprint(item) -> str:
+    size = item.render.stat().st_size if item.render and item.render.exists() else None
+    parts = [item.platform, item.account, item.kind, item.caption, item.title, item.scheduled.isoformat(),
+             item.render.name if item.render else None, size]
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+
+
+def item_state(state, item_id: str, fp: str = None) -> str:
+    row = state.items.get(item_id, {})
+    current = row.get("state", "planned")
+    if current in SUBMITTED and fp and row.get("fp") and row["fp"] != fp:
+        return "changed"
+    return current
 
 
 def issuable(state, item_id: str) -> bool:

@@ -58,9 +58,11 @@ def _apply_record(state: State, entry: dict) -> None:
         })
     if result == "uploaded":
         state.uploaded.setdefault(item, set()).add(entry.get("platform_id") or "?")
-        _move(state, item, "submitted_ok" if entry.get("matched") else "caption_mismatch", entry)
+        _move(state, item, "submitted_ok" if entry.get("matched") else "caption_mismatch", entry, fp=entry.get("fp"))
+        if entry.get("changed_since_next"):
+            _move(state, item, "changed", entry)
     if result == "caption-fixed" and entry.get("matched"):
-        _move(state, item, "submitted_ok", entry)
+        _move(state, item, "submitted_ok", entry, fp=entry.get("fp"))
     if result == "error":
         _move(state, item, error_state(entry), entry)
     if result in ("uploaded", "caption-fixed") and entry.get("matched"):
@@ -121,10 +123,10 @@ def replay(entries: list) -> State:
         elif cmd == "session-end":
             state.session = None
         elif cmd == "next":
-            _move(state, entry["item"], "reserved", entry)
+            _move(state, entry["item"], "reserved", entry, fp=entry.get("fp"))
             state.pending = {"item": entry["item"], "platform": entry["platform"], "issued": _ts(entry),
                              "op": entry.get("op"), "lease_until": entry.get("lease_until"),
-                             "manifest": entry.get("manifest")}
+                             "manifest": entry.get("manifest"), "fp": entry.get("fp")}
         elif cmd == "record":
             _apply_record(state, entry)
         elif cmd == "unblock":

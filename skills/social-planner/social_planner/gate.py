@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from . import errors
 from .captions import compare, looks_truncated
-from .lifecycle import NEXT_STEP, issuable, item_state
+from .lifecycle import NEXT_STEP, fingerprint, issuable, item_state
 from .state import last_upload
 from .timeutil import iso
 
@@ -99,14 +99,14 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
             raise Refusal(f"the Meta login is reserved for {other['item']} from {other.get('manifest')}; "
                           "that upload must be recorded first")
         _check_meta(state, manifest.rules, now)
-    return {"cmd": "next", "item": chosen.id, "platform": chosen.platform}
+    return {"cmd": "next", "item": chosen.id, "platform": chosen.platform, "fp": fingerprint(chosen)}
 
 
 def _named_item(manifest, state, now, platform, item_id):
     chosen = next((it for it in manifest.items if it.id == item_id), None)
     if chosen is None:
         raise Refusal(f"unknown item {item_id}")
-    current = item_state(state, chosen.id)
+    current = item_state(state, chosen.id, fingerprint(chosen))
     if not issuable(state, chosen.id):
         reason = f"{item_id} is {current}; next step: {NEXT_STEP.get(current, 'tell the owner')}"
         if chosen.id in state.uploaded:
@@ -144,7 +144,7 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
         item = manifest.by_id(item_id)
     except KeyError:
         raise Refusal(f"unknown item {item_id}")
-    entry = {"cmd": "record", "item": item.id, "platform": item.platform, "result": result}
+    entry = {"cmd": "record", "item": item.id, "platform": item.platform, "result": result, "fp": fingerprint(item)}
     if platform_id:
         entry["platform_id"] = platform_id
     if result in ("uploaded", "error") and (not state.pending or state.pending["item"] != item.id):
@@ -154,6 +154,8 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
             raise Refusal(f"pass --op {state.pending['op']}: the reservation next printed for {item.id}"
                           if op is None else f"op {op} does not match the reservation for {item.id}")
         entry["op"] = op
+    if result == "uploaded" and state.pending and state.pending.get("fp") and state.pending["fp"] != entry["fp"]:
+        entry["changed_since_next"] = True
     if result == "caption-fixed" and not any(
         b["kind"] == "caption-mismatch" and b.get("item") == item.id for b in state.blocks
     ):

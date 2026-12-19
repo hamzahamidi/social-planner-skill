@@ -13,6 +13,7 @@ from pathlib import Path
 from social_planner import gate
 from social_planner.cli import main
 from social_planner.gate import Refusal
+from social_planner.lifecycle import fingerprint, item_state
 from social_planner.log import read_log, stamp
 from social_planner.manifest import load_manifest
 from social_planner.media import Probe
@@ -171,25 +172,28 @@ class GateRepro(unittest.TestCase):
         with self.assertRaises(Refusal):
             gate.next_item(self.manifest, replay(self.entries[:-1]), self.clock.now(), item_id=first["item"])
 
-    def test_A7_verified_stays_verified_after_the_caption_changes(self):
-        """Expected after the fix: verified is bound to a content hash; an edited item shows as changed."""
+    def test_A7_an_item_edited_after_it_was_submitted_shows_as_changed(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         first = self.next()
         self.record(first["item"], "uploaded", readback="Caption 0")
         items = [item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"New {n}") for n in range(4)]
         edited = load_manifest(write_manifest(self.dir, items))
-        self.assertIn("ig0", self.state.verified)
+        self.assertEqual(item_state(self.state, "ig0", fingerprint(edited.by_id("ig0"))), "changed")
         self.clock.advance(120)
         self.assertNotEqual(gate.next_item(edited, self.state, self.clock.now())["item"], "ig0")
+        with self.assertRaises(Refusal) as caught:
+            gate.next_item(edited, self.state, self.clock.now(), item_id="ig0")
+        self.assertIn("ig0 is changed", caught.exception.reason)
 
-    def test_A7_record_compares_with_the_manifest_of_today_not_the_one_issued(self):
-        """Expected after the fix: next stores a caption hash and record compares against that snapshot."""
+    def test_A7_an_item_edited_between_next_and_record_is_recorded_and_flagged(self):
         self.apply(gate.session_start(self.state, self.manifest.rules, self.clock.now()))
         self.next()
         items = [item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"New {n}") for n in range(4)]
         edited = load_manifest(write_manifest(self.dir, items))
-        entry = gate.record(edited, self.state, "ig0", "uploaded", self.clock.now(), readback="New 0")
-        self.assertTrue(entry["matched"])
+        entry = self.apply(gate.record(edited, self.state, "ig0", "uploaded", self.clock.now(), readback="New 0"))
+        self.assertTrue(entry["changed_since_next"])
+        self.assertEqual(len(self.state.meta_uploads), 1)
+        self.assertEqual(item_state(self.state, "ig0"), "changed")
 
     def test_A8_a_pending_item_found_live_by_an_audit_still_blocks_next(self):
         """Expected after the fix: reconcile can settle a pending item from evidence."""
