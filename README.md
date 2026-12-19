@@ -164,7 +164,9 @@ A log written before the ledger existed still holds the Meta uploads and blocks 
 python3 skills/social-planner/planner.py --manifest manifest.json doctor --migrate --apply
 ```
 
-It copies those entries into the login ledger and changes nothing in `planner-log.jsonl`. Running it again copies nothing new. Upgrade every installed copy first: an older copy does not read the ledger, so it would not see uploads made through another manifest.
+It copies those entries into the login ledger and changes nothing in `planner-log.jsonl`. Running it again copies nothing new.
+
+Upgrade every installed copy first: an older copy does not read the ledger, so it would not see uploads made through another manifest. Then migrate every manifest on a login before the first upload from any of them. An unmigrated log is only counted when its own manifest is the one running.
 
 ### Rules
 
