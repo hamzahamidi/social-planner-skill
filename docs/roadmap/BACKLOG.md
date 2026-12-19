@@ -227,10 +227,10 @@ Then SP-21 (fail-closed errors) and SP-20 (lifecycle).
 - **Priority** P1. **Effort** M. **Depends on** SP-52. **Description.** `providers/*.json`, `next --provider`, operation payload, `record --evidence`. **Tests.** Descriptor schema; refusal for a missing capability.
 
 ### SP-61. Buffer MCP
-- **Priority** P1. **Effort** S. **Depends on** SP-60. **Description.** Descriptor, error table, evidence parser for `create_post` and `list_posts`. **Tests.** Fixtures from Buffer's docs, one per status.
+- **Priority** P2. **Effort** S. **Depends on** SP-60. **Description.** Descriptor, error table, evidence parser for `create_post` and `list_posts`. **Tests.** Fixtures from Buffer's docs, one per status.
 
 ### SP-62. Postiz
-- **Priority** P2. **Effort** S. **Depends on** SP-60. **Description.** Same for Postiz MCP or API; `releaseId: "missing"` maps to `unknown`. **Tests.** Fixtures from Postiz docs.
+- **Priority** P1. **Effort** S. **Depends on** SP-60. **Description.** Same for Postiz MCP or API; `releaseId: "missing"` maps to `unknown`. **Tests.** Fixtures from Postiz docs.
 
 ### SP-63. Metricool, read-only
 - **Priority** P2. **Effort** S. **Description.** Status and metrics evidence only. **Tests.** Fixtures.

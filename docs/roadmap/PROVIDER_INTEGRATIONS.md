@@ -2,7 +2,7 @@
 
 How social-planner works with the tools people already use to post, without holding their credentials and without letting any of them bypass the shared safety policy. Sources for every vendor fact are in [REFERENCES.md](REFERENCES.md); all were read on 19 December 2026.
 
-**Recommendation.** Keep the native browser as the default and only required provider. Add **Buffer MCP** first as an optional provider: it is on Buffer's free plan, exposes post status and the failure message, and documents its rate limits. Add **Postiz** second for people who self-host. Treat **Metricool** as an analytics import first, because its hosted MCP has no documented delete and its API needs a paid plan. Official platform APIs stay a later extension.
+**Recommendation.** Keep the native browser as the default and only required provider. Add **Postiz** first as an optional provider, self-hosted: the live France channel used 4 channels with up to 19 posts scheduled at once on Facebook and on Instagram, past the 3 channels and 10 queued posts of Buffer's free plan. Add **Buffer MCP** second for smaller calendars: it exposes post status and the failure message, and documents its rate limits. Treat **Metricool** as an analytics import first, because its hosted MCP has no documented delete and its API needs a paid plan. Official platform APIs stay a later extension.
 
 ## Why a handshake and not adapters
 

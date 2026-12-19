@@ -58,12 +58,21 @@ M0 hygiene (patch), then M1 one writer and one budget, M2 honest states, M3 volu
 
 A web dashboard, a database server or daemon, direct support for 30 networks, in-CLI AI generation, competitor benchmarking, social listening, an inbox, two-way calendar sync, community rule checks, virality scores, cross-platform metric totals, any credential handling in the core, anything that helps get past a platform limit.
 
-### Open questions for the owner
+### Decisions, 19 December 2026
 
-1. **Ledger home location.** Outside the content repository (proposed) means the pacing history is no longer next to the manifest, and a sandboxed host may not be able to write there (H8). Acceptable, with `$SOCIAL_PLANNER_HOME` inside the workspace as the fallback?
-2. **Volume spec amendment.** The approved spec resets the ramp on any Meta error. Should a composer refusal such as the Facebook link limit be exempt (proposed SP-31)?
-3. **Order of M3.** Ship the volume ramp only after M2 has run a clean week on the live channel, or earlier?
-4. **Approval strength.** Hash with the owner's words (default), or require an `approval.txt` the owner writes by hand?
-5. **First provider.** Buffer MCP (free plan, proposed) or Postiz (self-hosted, AGPL)?
-6. **Upgrading the live copy.** When should the installed 0.1.0 plugin be upgraded, given the migration step?
-7. **Repro tests.** Keep `tests/test_repro_audit.py` in the repository, flipping each test as its fix lands (proposed), or keep it only on this branch?
+The owner asked for each open choice to follow the numbers. The numbers come from the 6 live planner logs: 94 uploads, 77 of them Meta, on 2 Meta logins between 14 and 18 December 2026. They hold 1 error and 0 restrictions. Where a sample is 0 or 1, the decision takes the option that fails closed.
+
+| Question | Decision | Evidence |
+|---|---|---|
+| Ledger home outside the content repository | Yes, with `$SOCIAL_PLANNER_HOME` as the fallback (built in M1) | A3: a budget per folder let two manifests reach 20 uploads in 24 h, the volume that preceded error 1390008 |
+| Composer refusal resets the ramp (SP-31) | No. Only `restriction`, `content-rejected`, `unknown` and `rate-limit` reset it | The 1 error was the Facebook link limit. It saved nothing, and 37 Meta uploads followed on that login without a restriction |
+| Cap rises after 7 idle days | No. Only days with a Meta upload count | No log ran above 10 Meta uploads in any 24 h, so nothing supports 12 or 14 yet. An idle day adds no evidence |
+| Link refusal with `--outcome none` takes a slot (A15) | No, as built in M2 | Counting it cost 1 of 10 slots on 15 December for a post that was never saved |
+| `link_quota` on by default | No. Stories never count | 13 Facebook Stories with a link went up after the "all 8 used" message. 7 of the 8 links were posted outside the planner, so a ledger count would have missed the refusal. The limit is 1 observation on 1 Page |
+| Order of M3 | After M2 runs 7 days on the live channel with no restriction | M2 has 0 live days. The only restriction on record came at about 20 uploads in a day |
+| Approval strength | Hash and name, default `"none"` with a warning; `approval.txt` not built | Backward compatibility is a non-negotiable. No log shows an unapproved upload |
+| First provider (M6) | Postiz self-hosted first, Buffer second; the browser stays the default | On 1 login, the France channel used 4 channels with up to 19 Facebook and 19 Instagram posts scheduled at once. Buffer's free plan allows 3 channels and 10 queued posts each. Postiz allows 90 creates an hour against a peak of 10 a day |
+| Upgrading the live 0.1.0 copy | After M0 to M2 are released and the migration step is run | The live channel keeps 0.1.0 until then |
+| Repro tests | Kept in the repository, each flipped as its fix lands | Done in M0 to M2 |
+
+M6 still needs an owner install of Postiz before any live call. Nothing in it runs without that.

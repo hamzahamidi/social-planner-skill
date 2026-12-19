@@ -143,10 +143,10 @@ flowchart LR
 ### M6. Providers
 
 - **Objective.** The same gate works when Buffer, Postiz or an official API does the posting.
-- **Scope.** Provider descriptors and the operation handshake (SP-60), Buffer MCP descriptor, error table and evidence parser (SP-61), Postiz (SP-62), Metricool as read-only provider (SP-63), manual provider for owner uploads (SP-64), adapter guide (SP-65).
+- **Scope.** Provider descriptors and the operation handshake (SP-60), Postiz first (SP-62), then the Buffer MCP descriptor, error table and evidence parser (SP-61), Metricool as read-only provider (SP-63), manual provider for owner uploads (SP-64), adapter guide (SP-65).
 - **Non-goals.** The CLI calling any provider itself; official API extension (later, separate).
 - **Dependencies.** M5.
-- **Acceptance.** A Buffer `list_posts` response saved as evidence settles an item at `scheduled_seen`; a Buffer `error` status maps to `failed` with its message classified; a restriction on a login refuses a Buffer operation.
+- **Acceptance.** A Postiz post list saved as evidence settles an item at `scheduled_seen`; a Postiz create that returns 5xx maps to `unknown`; a restriction on a login refuses a Postiz operation. The same three hold for Buffer.
 - **Effort.** M per provider after the first.
 - **Risks.** Vendor docs change. Fixtures are copied from docs with a date, and a failing parser is a clear error, never a silent pass.
 - **Release.** Minor release per provider.
