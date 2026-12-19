@@ -99,36 +99,6 @@
    "verified": "2026-12-19",
    "severity": "warning",
    "configurable": false
-  },
-  {
-   "id": "meta.video.audio_present",
-   "platform": "meta",
-   "kind": null,
-   "path": "any",
-   "rule": "a video render has an audio stream",
-   "value": null,
-   "unit": null,
-   "label": "policy",
-   "source": "docs/roadmap/PLATFORM_REQUIREMENTS.md",
-   "verified": "2026-12-19",
-   "severity": "warning",
-   "configurable": false,
-   "check": "audio_present"
-  },
-  {
-   "id": "meta.video.first_second_not_black",
-   "platform": "meta",
-   "kind": null,
-   "path": "any",
-   "rule": "the first second of a video render is not black",
-   "value": 1,
-   "unit": "s",
-   "label": "policy",
-   "source": "docs/roadmap/PLATFORM_REQUIREMENTS.md",
-   "verified": "2026-12-19",
-   "severity": "warning",
-   "configurable": false,
-   "check": "first_second_not_black"
   }
  ]
 }

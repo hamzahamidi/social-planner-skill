@@ -1,10 +1,10 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Optional
 
 from . import requirements, textlimits, variety
 from .lifecycle import DONE, fingerprint, item_state
-from .media import UNPROBED, MediaError, sha256
+from .media import UNPROBED, MediaError, black_first_second, sha256
 from .timeutil import local_time_problem
 
 
@@ -68,6 +68,8 @@ def validate(manifest, state, now: datetime, probe) -> list:
             add("error", it, "render has no duration or no size")
         if info.video_codec is None and it.kind != "post":
             add("error", it, "render has no video stream")
+        if info.black_start is None and info.video_codec not in (None, UNPROBED) and it.kind != "post":
+            info = replace(info, black_start=black_first_second(it.render))
         for level, message in media_findings(it, info):
             add(level, it, message)
         limit = manifest.rules.duration_limit(it.platform, it.kind)

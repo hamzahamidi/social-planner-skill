@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from social_planner.media import ffprobe
+from social_planner.media import black_first_second, ffprobe
 
 
 def _works(tool):
@@ -24,11 +24,12 @@ class FfprobeLiveTests(unittest.TestCase):
                 check=True,
             )
             probe = ffprobe(clip)
+            black = black_first_second(clip)
         self.assertTrue(0.9 <= probe.duration_s <= 1.1)
         self.assertEqual(probe.video_codec, "h264")
         self.assertEqual((probe.width, probe.height), (64, 64))
         self.assertGreater(probe.size_bytes, 0)
-        self.assertEqual((probe.has_audio, probe.black_start), (False, True))
+        self.assertEqual((probe.has_audio, black), (False, True))
 
     def test_live_audio_frame_rate_and_a_coloured_start(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -40,7 +41,8 @@ class FfprobeLiveTests(unittest.TestCase):
                 check=True,
             )
             probe = ffprobe(clip)
-        self.assertEqual((probe.has_audio, probe.black_start), (True, False))
+            black = black_first_second(clip)
+        self.assertEqual((probe.has_audio, black), (True, False))
         self.assertAlmostEqual(probe.fps, 25.0, places=1)
 
 

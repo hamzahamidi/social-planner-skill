@@ -52,7 +52,6 @@ def ffprobe(path: Path) -> Probe:
         height=video.get("height"),
         has_audio=any(s.get("codec_type") == "audio" for s in streams),
         fps=_rate(video.get("avg_frame_rate")),
-        black_start=black_first_second(path) if video else None,
     )
 
 

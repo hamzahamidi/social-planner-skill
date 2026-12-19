@@ -51,6 +51,12 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaises(requirements.RegistryError):
             self.load(entry(), entry())
 
+    def test_a_missing_registry_is_an_error_not_an_empty_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(requirements.RegistryError) as caught:
+                requirements.load(Path(tmp))
+        self.assertIn("no requirements registry", str(caught.exception))
+
     def test_stale_entries_are_listed(self):
         entries = self.load(entry(verified="2026-01-01"), entry(id="x.fresh"))
         self.assertEqual([e.id for e in requirements.stale(date(2026, 12, 19), entries)], ["x.test"])
