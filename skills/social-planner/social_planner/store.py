@@ -3,6 +3,7 @@ import os
 import socket
 import sys
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -68,11 +69,13 @@ class Lock:
         self.command = command
         self.wait = LOCK_WAIT_SECONDS if wait is None else wait
         self.held = False
+        self.token = uuid.uuid4().hex
 
     def __enter__(self):
         ensure_home(self.home)
         deadline = time.monotonic() + self.wait
-        record = json.dumps({"pid": os.getpid(), "host": socket.gethostname(), "command": self.command,
+        record = json.dumps({"token": self.token, "pid": os.getpid(), "host": socket.gethostname(),
+                             "command": self.command,
                              "started": datetime.now().astimezone().isoformat(timespec="seconds")})
         while True:
             try:
@@ -92,10 +95,12 @@ class Lock:
 
     def __exit__(self, *exc):
         if self.held:
-            try:
-                self.path.unlink()
-            except FileNotFoundError:
-                pass
+            holder = read_holder(self.path)
+            if holder and holder.get("token") == self.token:
+                try:
+                    self.path.unlink()
+                except FileNotFoundError:
+                    pass
             self.held = False
         return False
 

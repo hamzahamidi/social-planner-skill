@@ -323,6 +323,15 @@ class StoreTests(unittest.TestCase):
         self.clock.advance(120)
         self.assertEqual(self.run_cli(m, "next", "--apply")[0], 0)
 
+    def test_a_holder_whose_lock_was_broken_leaves_the_next_lock_alone(self):
+        first = store.Lock(self.home, "next")
+        first.__enter__()
+        (self.home / "lock").unlink()
+        with store.Lock(self.home, "record"):
+            first.__exit__(None, None, None)
+            self.assertTrue((self.home / "lock").exists())
+        self.assertFalse((self.home / "lock").exists())
+
     def test_the_lock_is_released_after_a_refusal(self):
         m = self.make("m", [item("a")])
         self.assertEqual(self.run_cli(m, "next", "--apply", "--new-log")[0], 1)
