@@ -7,7 +7,7 @@ from pathlib import Path
 
 from social_planner.cli import main
 from social_planner.manifest import ManifestError, load_manifest
-from tests.helpers import FakeClock, item, reading, seen, write_json, write_manifest
+from tests.helpers import FakeClock, isolate_home, item, reading, seen, write_json, write_manifest
 
 
 def tide(id, day, topic="tides", **extra):
@@ -18,6 +18,7 @@ def tide(id, day, topic="tides", **extra):
 
 class VarietyTests(unittest.TestCase):
     def setUp(self):
+        self.home = isolate_home(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.clock = FakeClock()

@@ -1,9 +1,11 @@
 import argparse
+import contextlib
 import json
 import sys
-from datetime import datetime, timezone
+import uuid
+from datetime import datetime, timedelta, timezone
 
-from . import __version__, gate, render, variety
+from . import __version__, gate, render, store, variety
 from .audit import run_audit
 from .drafts import run_drafts
 from .log import LogError, TornTail, append, log_path, read_log, stamp
@@ -68,13 +70,37 @@ def build_parser():
     p.add_argument("--error-code")
     p.add_argument("--message")
     p.add_argument("--owner-approved", action="store_true")
+    p.add_argument("--op", help="the reservation id that next printed")
     p = sub.add_parser("unblock", parents=[common], help="lift a block, only on the owner's instruction")
     p.add_argument("--reason", required=True)
     p.add_argument("--kind", choices=["restriction", "caption-mismatch"])
     sub.add_parser("status", parents=[common], help="session, blocks, pending item and counts")
+    p = sub.add_parser("doctor", parents=[common], help="check the planner home, login ledger, lock and log")
+    p.add_argument("--migrate", action="store_true", help="copy Meta history from this manifest's log into the ledger")
+    p.add_argument("--repair", action="store_true", help="move an incomplete last line to quarantine")
+    p.add_argument("--break-lock", action="store_true", help="remove a lock left by a process that no longer exists")
+    p.add_argument("--reason", help="the owner's words, required with --break-lock")
     p = sub.add_parser("log", parents=[common], help="print log entries")
     p.add_argument("--tail", type=int, default=20)
     return parser
+
+
+def _restricted_before(entries, unblock):
+    before = replay(entries[:next(i for i, e in enumerate(entries) if e is unblock)])
+    return any(b["kind"] == "restriction" for b in before.blocks)
+
+
+def _merge(state, login, manifest_path):
+    own = state.pending
+    if login.pending and not own and login.pending.get("manifest") == str(manifest_path):
+        state.pending = own = login.pending
+    state.session = login.session
+    state.meta_uploads = login.meta_uploads
+    state.blocks = ([b for b in state.blocks if b["kind"] != "restriction"]
+                    + [b for b in login.blocks if b["kind"] == "restriction"])
+    if login.pending and not (own and own["item"] == login.pending["item"] and own.get("op") == login.pending.get("op")):
+        state.login_pending = login.pending
+    state.unknown_safety = state.unknown_safety + login.unknown_safety
 
 
 class Context:
@@ -84,13 +110,46 @@ class Context:
         self.manifest = load_manifest(args.manifest)
         self.log = log_path(self.manifest)
         self.torn = None
-        try:
-            self.entries = read_log(self.log)
-        except TornTail as torn:
-            self.torn = torn
-            self.entries = torn.entries
+        self.entries = self._read(self.log)
+        self.home = store.home()
+        self.ledger = store.ledger_path(self.home, self.manifest.meta_login)
+        self.ledger_entries = self._read(self.ledger)
+        self.unmigrated = (len(store.legacy_meta_entries(self.entries))
+                           - store.migrated_count(self.ledger_entries, self.log))
+        self.login_state = replay(sorted(self.ledger_entries + self.migration_copies(),
+                                         key=lambda e: datetime.fromisoformat(e["ts"])))
         self.state = replay(self.entries)
+        _merge(self.state, self.login_state, self.manifest.path)
+        self.newer = max(store.newest_schema(self.entries), store.newest_schema(self.ledger_entries))
         self.probe = probe
+
+    def migration_copies(self) -> list:
+        legacy = store.legacy_meta_entries(self.entries)
+        todo = legacy[store.migrated_count(self.ledger_entries, self.log):]
+        pending = replay(self.entries).pending
+        last_next = next((e for e in reversed(todo) if e["cmd"] == "next"), None)
+        copies = []
+        for entry in todo:
+            if entry["cmd"] == "next" and not (entry is last_next and pending and pending["item"] == entry["item"]):
+                continue
+            if entry["cmd"] == "unblock" and not entry.get("kind") and not _restricted_before(self.entries, entry):
+                continue
+            copy = dict(entry)
+            copy["migrated_from"] = str(self.log)
+            copy["manifest"] = str(self.manifest.path)
+            if copy["cmd"] == "record":
+                copy["session"] = None
+            if copy["cmd"] == "unblock":
+                copy["kind"] = "restriction"
+            copies.append(copy)
+        return copies
+
+    def _read(self, path):
+        try:
+            return read_log(path)
+        except TornTail as torn:
+            self.torn = self.torn or torn
+            return torn.entries
 
     def emit(self, text, data):
         print(json.dumps(data, ensure_ascii=False, indent=2) if self.args.json else text)
@@ -100,8 +159,15 @@ class Context:
             preview = stamp(entry, self.clock.now())
             self.emit("DRY RUN: would write " + json.dumps(preview, ensure_ascii=False), {"dry_run": True, "entry": preview})
             return preview
-        written = append(self.log, entry, self.clock.now())
-        return written
+        now = self.clock.now()
+        if store.ledger_copy(entry):
+            copy = dict(entry)
+            copy["manifest"] = str(self.manifest.path)
+            if entry["cmd"] == "record":
+                copy["session"] = self.state.session["id"] if self.state.session else None
+            store.ensure_home(self.home)
+            append(self.ledger, copy, now)
+        return append(self.log, entry, now)
 
     def readings(self):
         return [load_reading(p, self.manifest.timezone) for p in self.args.observed]
@@ -185,9 +251,12 @@ def _session(ctx):
 
 
 def _next(ctx):
-    entry = gate.next_item(ctx.manifest, ctx.state, ctx.clock.now(), ctx.args.platform, ctx.args.item)
+    now = ctx.clock.now()
+    entry = gate.next_item(ctx.manifest, ctx.state, now, ctx.args.platform, ctx.args.item)
+    entry["op"] = uuid.uuid4().hex[:12]
+    entry["lease_until"] = iso(now + timedelta(minutes=30))
     item = ctx.manifest.by_id(entry["item"])
-    steps = gate.instructions(item)
+    steps = gate.instructions(item, entry["op"])
     warnings = variety.warnings_for(item, ctx.manifest, ctx.state)
     warning_lines = [f"WARNING: {w}" for w in warnings]
     if not ctx.args.apply:
@@ -196,7 +265,7 @@ def _next(ctx):
             print("\n".join(warning_lines))
         return 0
     written = ctx.write(entry)
-    text = "\n".join([f"NEXT {item.id} on {item.platform}", *warning_lines, "Caption:", item.caption, "", "Steps:"]
+    text = "\n".join([f"NEXT {item.id} on {item.platform}", f"Reservation: --op {entry['op']}", *warning_lines, "Caption:", item.caption, "", "Steps:"]
                      + [f"  {n}. {s}" for n, s in enumerate(steps, 1)])
     ctx.emit(text, {"entry": written, "item": {"id": item.id, "platform": item.platform, "account": item.account,
                                                "kind": item.kind, "render": str(item.render) if item.render else None,
@@ -222,7 +291,8 @@ def _readback(args):
 def _record(ctx):
     a = ctx.args
     entry = gate.record(ctx.manifest, ctx.state, a.item, a.result, ctx.clock.now(), readback=_readback(a),
-                        platform_id=a.platform_id, code=a.error_code, message=a.message, owner_approved=a.owner_approved)
+                        platform_id=a.platform_id, code=a.error_code, message=a.message, owner_approved=a.owner_approved,
+                        op=a.op)
     written = ctx.write(entry)
     if not a.apply:
         return 0
@@ -246,7 +316,15 @@ def _unblock(ctx):
 def _status(ctx):
     s = ctx.state
     now = ctx.clock.now()
+    lease = s.pending.get("lease_until") if s.pending else None
+    other = s.login_pending
     data = {
+        "login": ctx.manifest.meta_login,
+        "ledger": str(ctx.ledger),
+        "op": s.pending.get("op") if s.pending else None,
+        "lease_until": lease,
+        "lease_expired": bool(lease and datetime.fromisoformat(lease) < now),
+        "login_reserved_by": {"item": other["item"], "manifest": other.get("manifest")} if other else None,
         "session": s.session["id"] if s.session else None,
         "session_meta_uploads": len(s.session_meta_uploads()),
         "meta_uploads_24h": sum(1 for u in s.meta_uploads if (now - u["ts"]).total_seconds() < 86400),
@@ -258,12 +336,112 @@ def _status(ctx):
     text = "\n".join([
         f"Session: {data['session'] or 'none'} ({data['session_meta_uploads']} Meta uploads in it)",
         f"Meta uploads in the last 24 h: {data['meta_uploads_24h']} of {ctx.manifest.rules.meta_uploads_per_24h}",
-        f"Pending: {data['pending'] or 'none'}",
+        f"Login: {data['login']} (ledger {data['ledger']})",
+        f"Pending: {data['pending'] or 'none'}" + (f" (--op {data['op']}, reserved until {lease})" if data["op"] else ""),
+        *(["Reservation expired: look at the platform before recording; it still counts until recorded."]
+          if data["lease_expired"] else []),
+        *([f"Meta login reserved by {other['item']} from {other.get('manifest')}"] if other else []),
         "Blocks: " + (", ".join(f"{b['kind']} on {b.get('item')}" for b in s.blocks) or "none"),
         f"Verified: {len(s.verified)} of {data['planned']} planned posts",
     ])
     ctx.emit(text, data)
     return 1 if s.blocks else 0
+
+
+def _doctor(ctx):
+    a = ctx.args
+    now = ctx.clock.now()
+    if a.break_lock:
+        return _break_lock(ctx, now)
+    if a.repair:
+        return _repair(ctx, now)
+    if a.migrate:
+        return _migrate(ctx, now)
+    holder = store.read_holder(store.lock_path(ctx.home)) if store.lock_path(ctx.home).exists() else None
+    problems = []
+    if holder or store.lock_path(ctx.home).exists():
+        problems.append(f"Lock: held by {store.describe_holder(holder)}")
+    if ctx.unmigrated > 0:
+        problems.append(f"Migration: {ctx.unmigrated} Facebook and Instagram entries in {ctx.log} are not in the "
+                        "ledger; run doctor --migrate --apply")
+    if ctx.torn:
+        problems.append(f"Incomplete last line in {ctx.torn.path}; run doctor --repair --apply after the owner agrees")
+    if ctx.newer > store.SCHEMA:
+        problems.append(f"Schema: entries from a newer planner (schema {ctx.newer}); upgrade before writing")
+    if not ctx.manifest.login_declared and any(it.is_meta for it in ctx.manifest.items):
+        problems.append(f"Login: no accounts.<name>.login declared, so this manifest shares {ctx.manifest.meta_login}")
+    data = {"home": str(ctx.home), "login": ctx.manifest.meta_login, "ledger": str(ctx.ledger),
+            "ledger_entries": len(ctx.ledger_entries), "problems": problems}
+    lines = [f"Home: {ctx.home}", f"Login: {ctx.manifest.meta_login}",
+             f"Ledger: {ctx.ledger} ({len(ctx.ledger_entries)} entries)", *problems]
+    ctx.emit("\n".join(lines if problems else lines + ["No problems found."]), data)
+    return 1 if problems else 0
+
+
+def _break_lock(ctx, now):
+    if not (ctx.args.reason or "").strip():
+        raise gate.Refusal("--break-lock needs --reason with the owner's words")
+    path = store.lock_path(ctx.home)
+    holder = store.read_holder(path)
+    if not path.exists():
+        raise gate.Refusal("no lock to break")
+    if not ctx.args.apply:
+        ctx.emit(f"DRY RUN: would remove the lock held by {store.describe_holder(holder)}", {"dry_run": True})
+        return 0
+    path.unlink()
+    note = {"cmd": "lock-broken", "reason": ctx.args.reason.strip(), "holder": holder}
+    try:
+        store.ensure_home(ctx.home)
+        append(ctx.ledger, note, now)
+        written = True
+    except LogError:
+        written = False
+    text = f"Lock removed: it was held by {store.describe_holder(holder)}"
+    if not written:
+        text += f". The ledger {ctx.ledger} ends with an incomplete line, so this was not logged: run doctor --repair --apply"
+    ctx.emit(text, {"holder": holder, "logged": written})
+    return 0
+
+
+def _repair(ctx, now):
+    torn = ctx.torn
+    if not torn:
+        raise gate.Refusal("nothing to repair: every log ends with a complete line")
+    if not ctx.args.apply:
+        ctx.emit(f"DRY RUN: would move {torn.fragment!r} from {torn.path} to quarantine", {"dry_run": True})
+        return 0
+    raw = torn.path.read_bytes()
+    keep = raw.rfind(b"\n") + 1
+    quarantine = store.ensure_home(ctx.home) / "quarantine"
+    quarantine.mkdir(exist_ok=True, mode=0o700)
+    target = quarantine / f"{torn.path.name}.{now.strftime('%Y%m%dT%H%M%S')}.txt"
+    target.write_bytes(raw[keep:])
+    with torn.path.open("r+b") as fh:
+        fh.truncate(keep)
+    append(torn.path, {"cmd": "repaired", "moved_to": str(target)}, now)
+    ctx.emit(f"Moved the incomplete line to {target}", {"moved_to": str(target)})
+    return 0
+
+
+def _migrate(ctx, now):
+    if ctx.torn:
+        raise gate.Refusal(f"{ctx.torn.path} ends with an incomplete line; run doctor --repair --apply first")
+    legacy = store.legacy_meta_entries(ctx.entries)
+    if ctx.unmigrated <= 0:
+        ctx.emit("Nothing to migrate.", {"imported": 0})
+        return 0
+    if replay(sorted(ctx.ledger_entries, key=lambda e: datetime.fromisoformat(e["ts"]))).pending:
+        raise gate.Refusal("the ledger has an open reservation; record that upload before migrating")
+    copies = ctx.migration_copies()
+    if not ctx.args.apply:
+        ctx.emit(f"DRY RUN: would copy {len(copies)} entries from {ctx.log} into {ctx.ledger}", {"dry_run": True})
+        return 0
+    store.ensure_home(ctx.home)
+    for copy in copies:
+        append(ctx.ledger, copy, now)
+    append(ctx.ledger, {"cmd": "migrated", "log": str(ctx.log), "count": len(legacy), "imported": len(copies)}, now)
+    ctx.emit(f"Copied {len(copies)} entries from {ctx.log} into {ctx.ledger}", {"imported": len(copies)})
+    return 0
 
 
 def _log(ctx):
@@ -274,10 +452,18 @@ def _log(ctx):
 
 COMMANDS = {
     "validate": _validate, "audit": _audit, "drafts": _drafts, "stories": _stories, "mix": _mix, "session": _session,
-    "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log,
+    "next": _next, "record": _record, "unblock": _unblock, "status": _status, "log": _log, "doctor": _doctor,
 }
 STATE_CHANGING = {"session", "next", "record", "unblock"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}
+
+
+def _needs_lock(args) -> bool:
+    if not args.apply:
+        return False
+    if args.command == "doctor":
+        return args.migrate or args.repair
+    return args.command in LOG_WRITING
 
 
 def main(argv=None, clock=None, probe=None) -> int:
@@ -286,12 +472,36 @@ def main(argv=None, clock=None, probe=None) -> int:
         args.observed = []
     clock = clock or SystemClock()
     try:
+        guard = store.Lock(store.home(), args.command) if _needs_lock(args) else contextlib.nullcontext()
+        with guard:
+            return _run(args, clock, probe)
+    except (LogError, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+
+def _run(args, clock, probe) -> int:
+    ctx = None
+    try:
         ctx = Context(args, clock, probe or ffprobe)
+        writing = args.apply and args.command in LOG_WRITING
         if ctx.torn:
-            if args.apply and args.command in LOG_WRITING:
+            if writing:
                 raise ctx.torn
             print(f"WARNING: {ctx.torn}", file=sys.stderr)
-        if args.apply and args.command in LOG_WRITING and not ctx.log.exists() and not args.new_log:
+        if ctx.newer > store.SCHEMA:
+            message = (f"the log or ledger was written by a newer planner (schema {ctx.newer}); "
+                       "upgrade this copy before writing")
+            if writing:
+                raise LogError(message)
+            print(f"WARNING: {message}", file=sys.stderr)
+        if ctx.unmigrated > 0 and args.command != "doctor":
+            message = (f"{ctx.unmigrated} Facebook and Instagram entries in {ctx.log} predate the login ledger "
+                       f"{ctx.ledger}; run: doctor --migrate --apply")
+            if writing:
+                raise LogError(message)
+            print(f"WARNING: {message}", file=sys.stderr)
+        if writing and not ctx.log.exists() and not args.new_log:
             raise gate.Refusal(
                 f"no log at {ctx.log}; uploads must be counted in the existing log. "
                 "If this is a brand new setup, add --new-log to this first command."
@@ -299,7 +509,7 @@ def main(argv=None, clock=None, probe=None) -> int:
         return COMMANDS[args.command](ctx)
     except gate.Refusal as refusal:
         print(f"REFUSED: {refusal.reason}")
-        if args.apply and args.command in STATE_CHANGING and ctx.log.exists():
+        if ctx and args.apply and args.command in STATE_CHANGING and ctx.log.exists():
             append(ctx.log, {"cmd": "refused", "command": args.command, "reason": refusal.reason,
                              "item": getattr(args, "item", None)}, clock.now())
         return 1

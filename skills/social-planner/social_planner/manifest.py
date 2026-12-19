@@ -1,4 +1,5 @@
 import json
+import re
 from dataclasses import fields
 from pathlib import Path
 from datetime import timezone
@@ -11,7 +12,9 @@ ITEM_KEYS = {
     "id", "group", "platform", "account", "kind", "render", "caption", "caption_file",
     "title", "language", "scheduled", "link", "story", "replaces", "topic",
 }
-TOP_KEYS = {"version", "timezone", "rules", "items"}
+TOP_KEYS = {"version", "timezone", "rules", "items", "accounts"}
+LOGIN_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+DEFAULT_LOGIN = "meta-default"
 
 
 class ManifestError(Exception):
@@ -110,7 +113,7 @@ def _load_item(raw, base, tz, problems):
 
 
 def load_manifest(path: Path) -> Manifest:
-    path = Path(path)
+    path = Path(path).resolve()
     problems = []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -133,6 +136,7 @@ def load_manifest(path: Path) -> Manifest:
         tz = timezone.utc
     rules = _load_rules(data.get("rules"), problems)
     items = [_load_item(raw, path.parent, tz, problems) for raw in data.get("items", [])]
+    login = _meta_login(data.get("accounts"), items, problems)
     seen = set()
     for it in items:
         if it.id in seen:
@@ -140,4 +144,23 @@ def load_manifest(path: Path) -> Manifest:
         seen.add(it.id)
     if problems:
         raise ManifestError(problems)
-    return Manifest(path=path, timezone=tz, rules=rules, items=items)
+    return Manifest(path=path, timezone=tz, rules=rules, items=items, meta_login=login,
+                    login_declared=login != DEFAULT_LOGIN)
+
+
+def _meta_login(accounts, items, problems):
+    accounts = accounts or {}
+    if not isinstance(accounts, dict):
+        problems.append("accounts must be an object keyed by account name")
+        return DEFAULT_LOGIN
+    for name, spec in accounts.items():
+        if not isinstance(spec, dict) or set(spec) - {"login"}:
+            problems.append(f"accounts.{name} may only hold login")
+            continue
+        if not LOGIN_PATTERN.match(str(spec.get("login", ""))):
+            problems.append(f"accounts.{name}.login must be lower case letters, digits, dots, dashes or underscores")
+    logins = {(accounts.get(it.account) or {}).get("login", DEFAULT_LOGIN) for it in items if it.is_meta}
+    if len(logins) > 1:
+        problems.append("all Facebook and Instagram items in one manifest must use one login; found "
+                        + ", ".join(sorted(logins)))
+    return next(iter(logins), DEFAULT_LOGIN)

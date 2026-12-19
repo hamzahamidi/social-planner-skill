@@ -1,4 +1,8 @@
 import json
+import re
+import os
+import tempfile
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -56,3 +60,19 @@ def seen(scheduled="2026-12-15T19:00", caption="Hello", status="scheduled", **ex
     base = {"status": status, "scheduled": scheduled, "caption": caption}
     base.update(extra)
     return base
+
+
+def isolate_home(testcase) -> Path:
+    home = tempfile.TemporaryDirectory(prefix="social-planner-home-")
+    testcase.addCleanup(home.cleanup)
+    patch = mock.patch.dict(os.environ, {"SOCIAL_PLANNER_HOME": home.name})
+    patch.start()
+    testcase.addCleanup(patch.stop)
+    return Path(home.name)
+
+
+def op_of(output: str) -> str:
+    found = re.search(r"--op ([0-9a-f]{12})", output)
+    if not found:
+        raise AssertionError(f"no reservation op in: {output}")
+    return found.group(1)

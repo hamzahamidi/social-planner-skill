@@ -8,13 +8,14 @@ from pathlib import Path
 
 from social_planner.cli import main
 from social_planner.manifest import load_manifest
-from tests.helpers import FakeClock
+from tests.helpers import FakeClock, isolate_home
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 
 class ExampleTests(unittest.TestCase):
     def setUp(self):
+        self.home = isolate_home(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name) / "examples"
         shutil.copytree(EXAMPLES, self.dir)
