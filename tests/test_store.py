@@ -301,6 +301,28 @@ class StoreTests(unittest.TestCase):
             append(log, {"cmd": "audit"}, self.clock.now())
         self.assertTrue(log.read_text(encoding="utf-8").endswith('"cmd": "ne'))
 
+    def test_a_reservation_that_reached_only_the_ledger_can_be_recorded(self):
+        m = self.make("m", [item("a", caption="A"), item("b", caption="B", scheduled="2026-12-16T19:00")])
+        self.run_cli(m, "session", "start", "--apply", "--new-log")
+        import social_planner.cli as cli
+        real, calls = cli.append, []
+
+        def failing(path, entry, now):
+            calls.append(path)
+            if len(calls) == 2:
+                raise OSError("disk full")
+            return real(path, entry, now)
+
+        with mock.patch.object(cli, "append", failing):
+            self.assertEqual(self.run_cli(m, "next", "--apply")[0], 2)
+        code, out, _ = self.run_cli(m, "status")
+        op = op_of(out)
+        code, out, _ = self.run_cli(m, "record", "a", "--result", "uploaded", "--caption-readback", "A",
+                                    "--op", op, "--apply")
+        self.assertEqual(code, 0, out)
+        self.clock.advance(120)
+        self.assertEqual(self.run_cli(m, "next", "--apply")[0], 0)
+
     def test_the_lock_is_released_after_a_refusal(self):
         m = self.make("m", [item("a")])
         self.assertEqual(self.run_cli(m, "next", "--apply", "--new-log")[0], 1)

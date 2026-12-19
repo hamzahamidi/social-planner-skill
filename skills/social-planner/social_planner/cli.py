@@ -90,8 +90,10 @@ def _restricted_before(entries, unblock):
     return any(b["kind"] == "restriction" for b in before.blocks)
 
 
-def _merge(state, login):
+def _merge(state, login, manifest_path):
     own = state.pending
+    if login.pending and not own and login.pending.get("manifest") == str(manifest_path):
+        state.pending = own = login.pending
     state.session = login.session
     state.meta_uploads = login.meta_uploads
     state.blocks = ([b for b in state.blocks if b["kind"] != "restriction"]
@@ -117,7 +119,7 @@ class Context:
         self.login_state = replay(sorted(self.ledger_entries + self.migration_copies(),
                                          key=lambda e: datetime.fromisoformat(e["ts"])))
         self.state = replay(self.entries)
-        _merge(self.state, self.login_state)
+        _merge(self.state, self.login_state, self.manifest.path)
         self.newer = max(store.newest_schema(self.entries), store.newest_schema(self.ledger_entries))
         self.probe = probe
 
