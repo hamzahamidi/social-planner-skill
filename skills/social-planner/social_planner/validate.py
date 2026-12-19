@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
-from . import variety
+from . import requirements, variety
 from .lifecycle import DONE, fingerprint, item_state
 from .media import MediaError, sha256
 from .timeutil import local_time_problem
@@ -21,6 +21,9 @@ def validate(manifest, state, now: datetime, probe) -> list:
     def add(level, it, message):
         findings.append(Finding(level, it.id if it else None, message))
 
+    for entry in requirements.stale(now.date()):
+        add("warning", None, f"registry entry {entry.id} was last read on {entry.verified}, more than 180 days ago; "
+                             f"read {entry.source} again and update it")
     posts = variety.planned_posts(manifest)
     for violation in variety.check(posts, manifest.rules, manifest.timezone):
         add("error", None, violation.message)
@@ -63,5 +66,7 @@ def validate(manifest, state, now: datetime, probe) -> list:
             add("error", it, "render has no video stream")
         limit = manifest.rules.duration_limit(it.platform, it.kind)
         if limit is not None and info.duration_s > limit:
-            add("warning", it, f"{info.duration_s:.1f} s is over the {limit} s default for a {it.platform} {it.kind}")
+            entry = requirements.duration_entry(it.platform, it.kind, limit)
+            source = f" ({entry.cite()})" if entry else " (manifest rule)"
+            add("warning", it, f"{info.duration_s:.1f} s is over the {limit} s limit for a {it.platform} {it.kind}{source}")
     return findings

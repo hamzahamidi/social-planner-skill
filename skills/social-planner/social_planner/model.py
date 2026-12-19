@@ -4,17 +4,13 @@ from pathlib import Path
 from typing import Optional
 from zoneinfo import ZoneInfo
 
+from . import requirements
+
 PLATFORMS = ("youtube", "facebook", "instagram", "x")
 META_PLATFORMS = ("facebook", "instagram")
 KINDS = ("short", "reel", "video", "post", "story")
 
-DEFAULT_DURATION_LIMITS = {
-    "youtube": {"short": 180},
-    "instagram": {"reel": 180},
-    "facebook": {"reel": 90, "story": 120},
-    "x": {"video": 140},
-    "*": {"story": 60},
-}
+DEFAULT_DURATION_LIMITS = requirements.duration_defaults()
 
 DEFAULT_TOPIC_SHARE = {"share": None, "days": 14, "min_posts": 4}
 
