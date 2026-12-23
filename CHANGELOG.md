@@ -2,6 +2,15 @@
 
 Every release follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) against the contract in [docs/compatibility.md](docs/compatibility.md). Each release's assets and checksums are on its [GitHub release](https://github.com/hamzahamidi/social-planner-skill/releases).
 
+## 0.7.0 (2026-12-23)
+
+Shows what each platform ranks on, how your own posts do on it, and what to test next.
+
+- `strategy` is a read-only command. For YouTube, Instagram, Facebook, X and TikTok it lists the signals the platform ranks on, each with its source and the date it was read. Beside each signal it prints your own median, and from 10 posts it compares the most and least viewed halves. It names one next step per format and the posts whose reading is due. The registry is in [docs/strategy.md](docs/strategy.md).
+- New metrics: `stayed_to_watch_pct`, `avg_pct_viewed` and `thumbnail_ctr_pct` for YouTube, and `avg_view_duration_s` for Facebook. The YouTube Studio and Business Suite source maps read them.
+- `metrics import` no longer reports a column as missing when the file has another column for the same metric.
+- The skill asks the agent to agree a strategy per platform with the owner before it fills a calendar.
+
 ## 0.6.0 (2026-12-23)
 
 Makes sure a YouTube viewer who reaches the end has a next video to click.

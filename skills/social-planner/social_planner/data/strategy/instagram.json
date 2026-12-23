@@ -1,0 +1,121 @@
+{
+ "read_from": "Meta Business Suite, Insights, Content, with the columns Views, Reach, Average watch time, Shares, Saves, Likes, Comments and Follows",
+ "entries": [
+  {
+   "id": "instagram.reel.shared",
+   "platform": "instagram",
+   "kinds": [
+    "reel"
+   ],
+   "signal": "Whether you will reshare a reel or send it outside Instagram",
+   "do": "Build the reel around one thing a viewer would send to a friend",
+   "test": "One reel made to be sent, against your usual format",
+   "metric": "shares",
+   "per": "reach",
+   "label": "official",
+   "source": "https://transparency.meta.com/features/explaining-ranking/ig-reels-chaining/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "instagram.reel.watched",
+   "platform": "instagram",
+   "kinds": [
+    "reel"
+   ],
+   "signal": "Whether you will watch longer than most people watch a reel of that length",
+   "do": "Keep one idea per reel and cut the rest",
+   "test": "The same reel at two lengths",
+   "metric": "avg_view_duration_s",
+   "per": null,
+   "label": "official",
+   "source": "https://transparency.meta.com/features/explaining-ranking/ig-reels-chaining/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "instagram.reel.skipped",
+   "platform": "instagram",
+   "kinds": [
+    "reel"
+   ],
+   "signal": "Whether you will leave within 3 seconds",
+   "do": "Show the subject in the first frame, with no logo or title card before it",
+   "test": "The same reel with and without its intro",
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://transparency.meta.com/features/explaining-ranking/ig-reels-chaining/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "instagram.reel.follow",
+   "platform": "instagram",
+   "kinds": [
+    "reel"
+   ],
+   "signal": "Whether you will follow the author after the reel",
+   "do": "Say what the account covers, on screen or in the caption",
+   "test": "A closing line that names the next post",
+   "metric": "follows_from_post",
+   "per": "reach",
+   "label": "official",
+   "source": "https://transparency.meta.com/features/explaining-ranking/ig-reels-chaining/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "instagram.reel.length",
+   "platform": "instagram",
+   "kinds": [
+    "reel"
+   ],
+   "signal": "Reels up to 3 minutes can be recommended to people who do not follow you",
+   "do": "Keep reels under 3 minutes",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://creators.instagram.com/blog/tips-for-improving-your-reach",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "instagram.reel.length_study",
+   "platform": "instagram",
+   "kinds": [
+    "reel"
+   ],
+   "signal": "In 2.7 million reels, those of 90 to 179 seconds reached 7% more than the same account's average, and those over 180 seconds 49% less",
+   "do": "Do not cut a story short only to fit 15 seconds",
+   "test": "A 90 second reel against a 30 second one",
+   "metric": null,
+   "per": null,
+   "label": "study",
+   "source": "https://buffer.com/resources/instagram-reels-length/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "instagram.original",
+   "platform": "instagram",
+   "kinds": null,
+   "signal": "Accounts that mostly repost other people's content are not recommended to new audiences",
+   "do": "Post your own footage, without another app's watermark",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://creators.instagram.com/original-content-guidelines",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "instagram.frequency",
+   "platform": "instagram",
+   "kinds": null,
+   "signal": "In 2.1 million posts, reach per post was 12% higher at 3 to 5 posts a week than at 1 to 2, and 24% higher at 10 or more",
+   "do": "Aim for 3 to 5 good posts a week before aiming for more",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "study",
+   "source": "https://buffer.com/resources/how-often-to-post-on-instagram/",
+   "verified": "2026-12-23"
+  }
+ ]
+}

@@ -1,0 +1,93 @@
+{
+ "read_from": "Meta Business Suite, Insights, Content, with the columns Views, Average watch time, Shares, Comments, Likes and Follows",
+ "entries": [
+  {
+   "id": "facebook.reel.watched",
+   "platform": "facebook",
+   "kinds": [
+    "reel"
+   ],
+   "signal": "How long you will watch a reel, and whether you finish it or skip it",
+   "do": "Open on the subject and end when the point is made",
+   "test": "Five reels cut for a longer average watch time than your median",
+   "metric": "avg_view_duration_s",
+   "per": null,
+   "label": "official",
+   "source": "https://transparency.meta.com/features/explaining-ranking/fb-reels/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "facebook.reel.shared",
+   "platform": "facebook",
+   "kinds": [
+    "reel"
+   ],
+   "signal": "Whether you will share or like the reel",
+   "do": "Give people a reason to pass it on: a number, a surprise, a side to take",
+   "test": "One reel made to be shared, against your usual format",
+   "metric": "shares",
+   "per": "views",
+   "label": "official",
+   "source": "https://transparency.meta.com/features/explaining-ranking/fb-reels/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "facebook.post.time",
+   "platform": "facebook",
+   "kinds": [
+    "post",
+    "video"
+   ],
+   "signal": "How long you will look at a recommended post",
+   "do": "Make the image or first line worth stopping for",
+   "test": "The same fact as an image and as a reel",
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://transparency.meta.com/features/explaining-ranking/fb-feed-recommendations/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "facebook.post.comments",
+   "platform": "facebook",
+   "kinds": [
+    "post",
+    "video"
+   ],
+   "signal": "Whether you will read or write comments on a recommended post",
+   "do": "Ask one question people can answer from experience, and reply",
+   "test": "A post that ends on a question against one that does not",
+   "metric": "comments",
+   "per": "views",
+   "label": "official",
+   "source": "https://transparency.meta.com/features/explaining-ranking/fb-feed-recommendations/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "facebook.original",
+   "platform": "facebook",
+   "kinds": null,
+   "signal": "Copies of other people's videos get less reach, and an account that reuses them repeatedly gets less reach on everything it shares",
+   "do": "Post your own footage. Joining clips or adding a watermark does not make someone else's video yours",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://creators.facebook.com/blog/combating-unoriginal-content",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "facebook.caption",
+   "platform": "facebook",
+   "kinds": null,
+   "signal": "Meta advises captions with no links, few capitals and at most five hashtags",
+   "do": "Keep links for the posts whose goal is the click",
+   "test": "The same kind of reel with and without a link in the caption",
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://creators.facebook.com/blog/combating-unoriginal-content",
+   "verified": "2026-12-23"
+  }
+ ]
+}

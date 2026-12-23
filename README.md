@@ -35,6 +35,7 @@ The planner turns each of these into a check or a refusal.
 | `plan`, `approve` | `plan` lists what `next` would issue, in order, with a hash. `approve` records the owner's name against that hash. With `rules.approval: "hash"`, `next` refuses an item outside the approved plan or changed since, render file included |
 | `pause`, `resume` | Stop `next` for every manifest in the planner home, and lift that stop. Both need the owner's reason |
 | `metrics`, `experiment` | Import results from YouTube Studio and Business Suite exports or a dashboard reading, compare posts only at the same age (24 h, 7 d or 30 d), check an import against its source, and write a hypothesis before its results exist. See [Learning from results](#learning-from-results) |
+| `strategy` | What each platform ranks on, with the source of every claim, your own numbers for it, one next step per format, and the posts whose reading is due. See [A strategy per platform](#a-strategy-per-platform) |
 | `links` | Adds UTM tags, or App Store and Google Play campaign tags, to the links in caption files, after showing the diff |
 | `unblock`, `status`, `log` | Lift a block on the owner's word, see where things stand, and read the action log |
 | `place` | Proposes a time for each candidate item: by expiry, then priority, then id, into the first free slot that breaks no rule. Lists every item it could not place with the reason. Same input, same output. It never writes the manifest |
@@ -322,6 +323,21 @@ planner.py metrics suggest
 - **Experiments.** `experiment add FILE` records a hypothesis, its arms and its decision rule, and refuses once any listed post has results in the window. `experiment report ID` says "not enough posts to tell" below `min_per_arm`. See [examples/experiment.json](examples/experiment.json).
 - **Source maps.** The CSV column names live in `skills/social-planner/social_planner/data/metrics/sources/` and have not been checked against a real export yet. The import names every mapped column a file lacks and refuses a file with none of the mapped metrics. For any other table, such as one you keep by hand, write a map file and pass its path: `--source my-map.json`.
 - **Campaign links.** `links` adds `utm_source`, `utm_medium=social`, `utm_campaign` and `utm_content=<item id>` to web links, `ct` and `mt` to [App Store links](https://developer.apple.com/help/app-store-connect-analytics/acquisition/campaign-links/), and a `referrer` to [Google Play links](https://developer.android.com/games/playgames/user-acquisition). Existing parameters stay. It rewrites caption files only with `--apply`, only for items not uploaded yet, and never a file two items share.
+
+## A strategy per platform
+
+Each platform ranks posts on different things, so the same post rarely suits all of them. `strategy` puts what the platform says beside what your posts did.
+
+```bash
+planner.py strategy --platform facebook
+planner.py strategy --window 24h
+```
+
+- **What counts.** Every signal in [docs/strategy.md](docs/strategy.md) names its source: the platform's own page, code it published, or a study of many accounts. What to do about it is this project's advice. An entry older than 90 days is marked so someone reads the source again.
+- **Your numbers.** Each signal shows your median at the chosen age. From 10 posts it also compares your most viewed half with your least viewed half. This shows what happened together, not what caused it.
+- **Next.** One step per format: read more results, read a metric nobody has read yet, or run a test. Write the test down with `experiment add` before posting.
+- **Readings due.** A 7 d number must be read between 6.3 and 7.7 days after the post goes live. The command lists the posts in that range now and the next ones.
+- **TikTok.** The planner does not schedule TikTok posts. `strategy --platform tiktok` shows what TikTok says it ranks on, and an observed metrics file with `"platform": "tiktok"` adds your numbers.
 
 ## How the audit matches posts
 

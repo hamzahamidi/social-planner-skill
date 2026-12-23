@@ -1,13 +1,13 @@
 import json
 from pathlib import Path
 
-from . import experiments, links, metrics
+from . import experiments, links, metrics, strategy
 from .gate import Refusal
 from .log import append, read_log, stamp
 from .metrics import MetricsError
 from .timeutil import iso, parse_local
 
-EFFECTS = {"metrics": "write", "experiment": "write", "links": "write"}
+EFFECTS = {"metrics": "write", "experiment": "write", "links": "write", "strategy": "read"}
 
 
 def add_parsers(sub, common):
@@ -39,6 +39,12 @@ def add_parsers(sub, common):
     a = acts.add_parser("exclude", parents=[common], help="leave a whole import out of every report")
     a.add_argument("import_id")
     a.add_argument("--reason", required=True)
+    p = sub.add_parser("strategy", parents=[common],
+                       help="what each platform ranks on, your own numbers for it, and what to test next")
+    p.add_argument("--platform", choices=sorted(strategy.registry()))
+    p.add_argument("--window", choices=list(metrics.WINDOWS), default="7d")
+    p.add_argument("--min", type=int, default=5, dest="minimum", help="posts needed before a number is compared")
+    p.add_argument("--markdown", action="store_true", help="print the registry as Markdown tables")
     p = sub.add_parser("experiment", parents=[common], help="write a hypothesis before its results exist")
     acts = p.add_subparsers(dest="action", required=True)
     a = acts.add_parser("add", parents=[common], help="record an experiment from a JSON file")
@@ -281,4 +287,17 @@ def run_links(ctx):
     return 0
 
 
-COMMANDS = {"metrics": _guarded(run_metrics), "experiment": _guarded(run_experiment), "links": _guarded(run_links)}
+def run_strategy(ctx):
+    a = ctx.args
+    if a.markdown:
+        print(strategy.markdown())
+        return 0
+    if a.minimum < 1:
+        raise Refusal("--min must be at least 1")
+    result = strategy.build(ctx.manifest, ctx.state, metrics.load(ctx.manifest), ctx.clock.now(),
+                            platform=a.platform, window=a.window, minimum=a.minimum)
+    ctx.emit(strategy.text(result, a.minimum), result)
+    return 0
+
+
+COMMANDS = {"strategy": _guarded(run_strategy), "metrics": _guarded(run_metrics), "experiment": _guarded(run_experiment), "links": _guarded(run_links)}

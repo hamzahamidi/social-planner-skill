@@ -23,6 +23,12 @@
     "Subscribers": "follows_from_post",
     "Likes": "likes",
     "Comments added": "comments",
-    "Shares": "shares"
+    "Shares": "shares",
+    "Stayed to watch": "stayed_to_watch_pct",
+    "Stayed to watch (%)": "stayed_to_watch_pct",
+    "Average percentage viewed": "avg_pct_viewed",
+    "Average percentage viewed (%)": "avg_pct_viewed",
+    "Thumbnail click-through rate": "thumbnail_ctr_pct",
+    "Thumbnail click-through rate (%)": "thumbnail_ctr_pct"
   }
 }

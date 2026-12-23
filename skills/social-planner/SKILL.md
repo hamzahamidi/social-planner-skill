@@ -1,6 +1,6 @@
 ---
 name: social-planner
-description: Use when scheduling, auditing or cleaning up Reels, Shorts, Stories or posts across a Facebook Page, an Instagram professional account, YouTube or X through their web UIs (Meta Business Suite, YouTube Studio, X), when captions go missing after upload, when Meta shows error 1390008 or "You're temporarily blocked", when the planner fills with drafts or "Failed to publish" rows, when a calendar mixes several products or topics or keeps repeating one, or when the owner asks whether every day is covered.
+description: Use when scheduling, auditing or cleaning up Reels, Shorts, Stories or posts across a Facebook Page, an Instagram professional account, YouTube or X through their web UIs (Meta Business Suite, YouTube Studio, X), when captions go missing after upload, when Meta shows error 1390008 or "You're temporarily blocked", when the planner fills with drafts or "Failed to publish" rows, when a calendar mixes several products or topics or keeps repeating one, when the owner asks whether every day is covered, or when they ask what works on each platform or what strategy to follow.
 license: MIT
 compatibility: Python 3.10 or later. ffprobe (FFmpeg) for validate. Any browser tool that can read the platform pages.
 ---
@@ -31,6 +31,25 @@ The log `planner-log.jsonl` sits next to the manifest, and Meta pacing sits in a
 | You do not know whether an upload saved (crash, closed tab, spinner, timeout) | Record it as an error with the default `--outcome unknown`. Then read the platform with every status shown, at least 15 minutes after `next`, and run `reconcile <observed files> --apply`. It marks the item found, failed or absent and never uploads anything. Never upload the item again yourself. |
 | A command says another planner command holds the lock | Wait and run it again. Never delete the lock file. If the owner confirms the other process is gone, they can tell you to run `doctor --break-lock --reason "<their words>" --apply`. |
 | A command says entries predate the login ledger | Run `doctor --migrate --apply` once, between sessions, then carry on. |
+
+## Agree on a strategy per platform
+
+Each platform ranks posts on different things, so never carry one plan across all of them. Do this before planning a new month, and whenever the owner asks what works.
+
+1. Run `strategy`. It shows what each platform ranks on, the owner's own numbers, and the posts whose reading is due.
+2. Pull the numbers for every platform it lists, in the browser, from the page and columns named under "Read from". Read the posts under "Read now" first: a reading outside its window cannot be compared. Only read. Never change a setting or a post while collecting.
+3. Save each platform's numbers in one file and run `metrics import FILE --source observed-json --apply`. Leave out a number the platform does not show: never write 0 for it.
+
+   ```json
+   {"platform": "facebook", "account": "main", "observed_at": "2026-12-20T19:00", "source": "business-suite-insights",
+    "rows": [{"platform_id": "123", "kind": "reel", "published_at": "2026-12-13T18:00",
+              "metrics": {"views": 310, "avg_view_duration_s": 6, "shares": 2, "comments": 0}}]}
+   ```
+
+4. Run `strategy` again. For each platform, tell the owner in plain words: what it ranks on, how their posts do on it, what to do more of, what to stop, and the one test to run next. Give the number of posts behind each statement. Never present a difference as a cause, and never compare views between platforms.
+5. Wait for the owner's yes. Then write the test with `experiment add`, and put the agreed amounts under `rules`.
+
+A signal marked "old" needs its source read again before you rely on it. The owner's settled choices stay settled: report a number that disagrees with one, and leave the decision to them.
 
 ## Agree on the mix first
 
@@ -129,6 +148,7 @@ metrics report [--window 24h|7d|30d] [--by topic|language|group|kind] [--platfor
 metrics check [--import IMPORT_ID]
 metrics suggest
 metrics exclude IMPORT_ID --reason "owner's words" --apply
+strategy [--platform youtube|instagram|facebook|x|tiktok] [--window 24h|7d|30d] [--min N] [--markdown]
 experiment add FILE --apply
 experiment report ID
 links [--campaign NAME] [--apply]

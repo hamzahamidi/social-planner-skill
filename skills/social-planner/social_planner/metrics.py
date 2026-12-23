@@ -192,7 +192,8 @@ def coverage(path, smap) -> dict:
         headers = next(csv.reader(fh), [])
     wanted = list(smap["columns"].values()) + list(smap["metrics"])
     known = set(wanted)
-    return {"missing": [c for c in wanted if c not in headers], "raw": [h for h in headers if h and h not in known]}
+    found = {metric for header, metric in smap["metrics"].items() if header in headers}
+    return {"missing": [c for c in wanted if c not in headers and smap["metrics"].get(c) not in found], "raw": [h for h in headers if h and h not in known]}
 
 
 def _parse_json(path, tz, platform):

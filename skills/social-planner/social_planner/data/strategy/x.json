@@ -1,0 +1,96 @@
+{
+ "read_from": "Each post's page or X Analytics: Views, Replies, Reposts, Likes and Link clicks",
+ "entries": [
+  {
+   "id": "x.shares",
+   "platform": "x",
+   "kinds": null,
+   "signal": "A predicted share by copied link weighs 20, a quote 7, a share by message 5, a follow 4, a repost 1 and a like 0.7. Weights multiply a predicted chance, never a count",
+   "do": "Post one fact that stands alone and is worth quoting",
+   "test": "A post with one chart and one sentence against a post that teases a video",
+   "metric": null,
+   "per": null,
+   "label": "source-code",
+   "source": "https://github.com/xai-org/x-algorithm/blob/7e15606a396122627075f34345461fa9090c8ac2/home-mixer/params/param.rs",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "x.replies",
+   "platform": "x",
+   "kinds": null,
+   "signal": "A predicted reply weighs 5, and 15 more when reader and author follow each other",
+   "do": "Reply to people in your field, and answer every reply you get",
+   "test": "Two weeks of daily replies, with views per post before and after",
+   "metric": "comments",
+   "per": "views",
+   "label": "source-code",
+   "source": "https://github.com/xai-org/x-algorithm/blob/7e15606a396122627075f34345461fa9090c8ac2/home-mixer/params/param.rs",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "x.new_account",
+   "platform": "x",
+   "kinds": null,
+   "signal": "One recent original post can be lifted to about 15th place for a reader of its language when its author has at most 50,000 followers, it is under 2 hours old and it has under 200 views in the feed",
+   "do": "Post when your readers are awake",
+   "test": "The same kind of post at two times of day",
+   "metric": null,
+   "per": null,
+   "label": "source-code",
+   "source": "https://github.com/xai-org/x-algorithm/blob/7e15606a396122627075f34345461fa9090c8ac2/home-mixer/scorers/author_cold_start.rs",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "x.same_author",
+   "platform": "x",
+   "kinds": null,
+   "signal": "In one feed, an author's second post scores 63% of its value, the third 44%, and later ones fall towards 25%",
+   "do": "Leave hours between posts, and do not post two languages at the same minute",
+   "test": "Language versions posted together against hours apart",
+   "metric": null,
+   "per": null,
+   "label": "source-code",
+   "source": "https://github.com/xai-org/x-algorithm/blob/7e15606a396122627075f34345461fa9090c8ac2/xai-value-model/scoring.rs",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "x.age",
+   "platform": "x",
+   "kinds": null,
+   "signal": "Posts older than 48 hours leave the feed",
+   "do": "Do not wait for an old post to take off. Post the idea again in a new form",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "source-code",
+   "source": "https://github.com/xai-org/x-algorithm/blob/7e15606a396122627075f34345461fa9090c8ac2/home-mixer/params/config.rs",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "x.links",
+   "platform": "x",
+   "kinds": null,
+   "signal": "In 18.8 million posts, link posts from accounts without Premium had a median engagement of 0%",
+   "do": "Put the whole point in the post, and use a link only when the click is the goal",
+   "test": "Two weeks without links against two weeks with them",
+   "metric": null,
+   "per": null,
+   "label": "study",
+   "source": "https://buffer.com/resources/links-on-x/",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "x.negative",
+   "platform": "x",
+   "kinds": null,
+   "signal": "Predicted reports, \"not interested\", mutes and blocks count strongly against a post",
+   "do": "Do not repeat the same post or tag people who did not ask for it",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "source-code",
+   "source": "https://github.com/xai-org/x-algorithm/blob/7e15606a396122627075f34345461fa9090c8ac2/home-mixer/params/param.rs",
+   "verified": "2026-12-23"
+  }
+ ]
+}
