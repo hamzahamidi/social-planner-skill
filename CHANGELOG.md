@@ -2,6 +2,14 @@
 
 Every release follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) against the contract in [docs/compatibility.md](docs/compatibility.md). Each release's assets and checksums are on its [GitHub release](https://github.com/hamzahamidi/social-planner-skill/releases).
 
+## 0.6.0 (2026-12-23)
+
+Makes sure a YouTube viewer who reaches the end has a next video to click.
+
+- YouTube items take `next_video`, the video a Short or video leads to. `next` prints the step to set it, and `record` needs it read back with `--next-video-readback`. The opt-in rule `require_next_video` makes it mandatory; without the rule, `validate` warns.
+- `rules.approval` keeps its default of `"none"`. The README and the `validate` warning now say, like the compatibility contract, that `"hash"` becomes the default in a major release.
+- `AGENTS.md` tells agents working on this repository never to publish private information.
+
 ## 0.5.0 (2026-12-19)
 
 Adds analytics, providers, calendar tools and release tooling. This repository's history starts at 0.5.0; the entries below it describe earlier versions, which have no release here.

@@ -6,6 +6,7 @@ from .captions import compare, looks_truncated
 from .lifecycle import NEXT_STEP, fingerprint, issuable, item_state
 from .state import last_upload
 from .timeutil import iso
+from .youtube import video_id
 
 RESULTS = ("uploaded", "error", "caption-fixed", "draft-deleted")
 
@@ -124,6 +125,9 @@ def next_item(manifest, state, now, platform=None, item_id=None) -> dict:
                           "that upload must be recorded first")
         _check_meta(state, manifest.rules, now, chosen.platform, manifest.timezone)
         _check_link_quota(manifest, state, chosen, now)
+    if manifest.rules.require_next_video and chosen.lacks_next_video:
+        raise Refusal(f"{chosen.id} has no next_video and rules.require_next_video is on; set the video it leads to, "
+                      "or false if the owner wants none")
     refusal = approval.check(manifest, state, chosen)
     if refusal:
         raise Refusal(refusal)
@@ -151,6 +155,14 @@ def _named_item(manifest, state, now, platform, item_id):
     return chosen
 
 
+def next_video_step(item) -> str:
+    link = f"https://youtu.be/{item.next_video}"
+    if item.kind == "short":
+        return f"Set Related video to {link} in the Short's details, then save."
+    return (f"Add an end screen with {link} and a Subscribe button, clear of anything on screen in the last "
+            "5 to 20 seconds, then save.")
+
+
 def instructions(item, op=None) -> list:
     tag = f" --op {op}" if op else ""
     steps = [
@@ -163,11 +175,15 @@ def instructions(item, op=None) -> list:
     ]
     if item.platform == "youtube" and item.title:
         steps.insert(3, "Read back the title too and pass it with --title-readback.")
+    if item.next_video:
+        steps[-2:-2] = [next_video_step(item),
+                        "Reload, read the linked video back, and pass its id or link with --next-video-readback."]
     return steps
 
 
 def record(manifest, state, item_id, result, now, readback=None, platform_id=None, code=None,
-           message=None, owner_approved=False, op=None, error_class=None, outcome="unknown") -> dict:
+           message=None, owner_approved=False, op=None, error_class=None, outcome="unknown",
+           next_video_readback=None) -> dict:
     if result not in RESULTS:
         raise Refusal(f"result must be one of {', '.join(RESULTS)}")
     try:
@@ -195,6 +211,13 @@ def record(manifest, state, item_id, result, now, readback=None, platform_id=Non
     if result in ("uploaded", "caption-fixed"):
         if readback is None:
             raise Refusal("a caption readback is required: read the saved caption back from the platform")
+        if result == "uploaded" and item.next_video:
+            seen = video_id(next_video_readback)
+            if seen is None:
+                raise Refusal(f"pass --next-video-readback with the video {item.id} links to, as saved on YouTube")
+            if seen != item.next_video:
+                raise Refusal(f"{item.id} leads to {seen}, not {item.next_video}; fix it on YouTube and read it back")
+            entry["next_video"] = seen
         entry["matched"] = compare(expected_text(item), readback, item.platform)
         if not entry["matched"] and looks_truncated(readback):
             raise Refusal("the readback looks truncated; open the post and read the full caption")

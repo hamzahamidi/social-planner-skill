@@ -7,10 +7,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from .model import DEFAULT_TOPIC_SHARE, KINDS, PLATFORMS, Item, Manifest, Rules
 from .timeutil import parse_local
+from .youtube import video_id
 
 ITEM_KEYS = {
     "id", "group", "platform", "account", "kind", "render", "caption", "caption_file",
     "title", "language", "scheduled", "link", "story", "replaces", "topic", "expires",
+    "next_video",
 }
 TOP_KEYS = {"version", "timezone", "rules", "items", "accounts"}
 LOGIN_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -63,6 +65,8 @@ def _load_rules(raw, problems):
     _check_volume_rules(rules, problems)
     if rules.approval not in ("none", "hash"):
         problems.append('rules: approval must be "none" or "hash"')
+    if not isinstance(rules.require_next_video, bool):
+        problems.append("rules: require_next_video must be true or false")
     quota = rules.link_quota
     if not isinstance(quota, dict) or any(
             p not in ("facebook", "instagram") or isinstance(n, bool) or not isinstance(n, int) or n < 0
@@ -145,6 +149,11 @@ def _load_item(raw, base, tz, problems):
             expires = parse_local(str(raw["expires"]), tz)
         except (ValueError, TypeError):
             problems.append(f"{label}: expires {raw.get('expires')!r} is not an ISO date and time")
+    next_video = raw.get("next_video")
+    if next_video is not None and platform != "youtube":
+        problems.append(f"{label}: next_video only works on YouTube")
+    elif next_video is not None and next_video is not False and not video_id(next_video):
+        problems.append(f"{label}: next_video must be a YouTube video id or link, or false for none")
     render = raw.get("render")
     return Item(
         id=item_id or "",
@@ -162,6 +171,8 @@ def _load_item(raw, base, tz, problems):
         topic=topic.strip() if topic else None,
         expires=expires,
         caption_file=(base / raw["caption_file"]) if raw.get("caption_file") else None,
+        next_video=video_id(next_video),
+        ends_alone=next_video is False,
     )
 
 

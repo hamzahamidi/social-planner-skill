@@ -34,6 +34,8 @@ def error_state(entry: dict) -> str:
 def fingerprint(item) -> str:
     parts = [item.platform, item.account, item.kind, item.caption, item.title, item.scheduled.isoformat(),
              item.render.name if item.render else None]
+    if item.next_video:
+        parts.append(item.next_video)
     return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
 

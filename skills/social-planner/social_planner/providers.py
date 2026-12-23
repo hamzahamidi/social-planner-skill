@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import errors, evidence, requirements, store
 from .captions import compare, looks_truncated
-from .gate import Refusal, expected_text, instructions
+from .gate import Refusal, expected_text, instructions, next_video_step
 from .lifecycle import ISSUABLE, NEXT_STEP, fingerprint, item_state
 from .state import STATUS_FROM
 from .timeutil import iso, parse_local
@@ -149,6 +149,9 @@ def operation(desc, item, entry) -> dict:
         f"Later, call {read.get('mcp_tool')} or {read.get('api')} for that day, save it with \"call\": \"list\", "
         f"and run: record {item.id} --evidence FILE --apply",
     ]
+    if item.next_video:
+        result["steps"].append("In YouTube Studio: " + next_video_step(item) + " No provider sets it, and the evidence "
+                               "file does not prove it, so reload and check it.")
     return result
 
 

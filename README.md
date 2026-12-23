@@ -152,6 +152,7 @@ The drafts list offers one stale draft for deletion, with its replacement. Delet
 | `group` | no | Ties together the same video on several platforms |
 | `title` | no | YouTube title, checked in the read-back |
 | `link` | no | `validate` checks the caption contains it. On a Story it marks a link sticker, which you post by hand |
+| `next_video` | no, unless `require_next_video` is on | YouTube only: the id or link of the video this one leads to. `next` adds the step for it (Related video on a Short, an end screen on a video) and `record` refuses until you pass the saved link with `--next-video-readback`. `false` means it deliberately leads nowhere |
 | `topic` | no | What the post is about, such as a product or series. The variety rules count it |
 | `expires` | no | Local time after which `next` never issues the item, such as the end of an offer |
 | `replaces` | no | Id of the item this one replaces, so its old draft can be listed |
@@ -210,7 +211,8 @@ These rules can be overridden under `rules`, with their defaults:
 | `stories_per_week` | `{"min": 1, "max": 2, "platforms": ["instagram", "facebook"]}` |
 | `max_consecutive_per_topic` | off. `1` means the same topic never runs twice in a row |
 | `max_posts_per_day` | per platform, off by default, such as `{"youtube": 1}` |
-| `approval` | `"none"`. `"hash"` makes `next` require an approved plan. `validate` warns while it is `"none"`; `"hash"` becomes the default in the next minor release |
+| `approval` | `"none"`. `"hash"` makes `next` require an approved plan. `validate` warns while it is `"none"`; `"hash"` becomes the default in a later major release |
+| `require_next_video` | `false`. `true` makes `validate` fail and `next` refuse a YouTube Short or video without `next_video`. While it is `false`, `validate` warns |
 | `link_quota` | off. `{"facebook": 8}` makes `next` refuse a ninth Facebook post with a link in one calendar month, counted across every manifest on the login. Stories with a link do not count. `validate` warns about a month that plans more than the [registry](docs/requirements.md) value either way |
 | `max_topic_share` | off. `{"share": 0.6, "days": 14, "min_posts": 4}` caps a topic at 60% of any 14 days that hold at least 4 posts. `days` and `min_posts` default to those values |
 | `duration_limits` | per platform and kind, warnings only. See [platform notes](docs/platform-notes.md) |

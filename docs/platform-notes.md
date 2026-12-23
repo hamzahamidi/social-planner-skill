@@ -28,6 +28,8 @@ Lines marked "field report" come from people running the skill, not from platfor
 | Topic | Note | Source |
 |---|---|---|
 | Shorts length | Up to 3 minutes, square or vertical | [YouTube Help](https://support.google.com/youtube/answer/15424877) |
+| End screens | On the last 5 to 20 seconds of a video that is at least 25 seconds long, with up to four elements in 16:9 | [YouTube Help](https://support.google.com/youtube/answer/6388789) |
+| Related video on a Short | Added after the upload; it can point to a video, a Short or a live stream | [YouTube Help](https://support.google.com/youtube/answer/14075157) |
 
 ## X
 

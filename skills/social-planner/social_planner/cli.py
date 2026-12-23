@@ -103,6 +103,7 @@ def build_parser():
     p.add_argument("--caption-readback")
     p.add_argument("--caption-readback-file", help="file holding the readback, or - for stdin")
     p.add_argument("--title-readback")
+    p.add_argument("--next-video-readback", help="YouTube: the end screen or Related video, as saved")
     p.add_argument("--platform-id")
     p.add_argument("--error-code")
     p.add_argument("--message")
@@ -324,7 +325,8 @@ def _next(ctx):
     data = {"entry": written, "item": {"id": item.id, "platform": item.platform, "account": item.account,
                                        "kind": item.kind, "render": str(item.render) if item.render else None,
                                        "caption": item.caption, "title": item.title,
-                                       "scheduled": iso(item.scheduled), "link": item.link},
+                                       "scheduled": iso(item.scheduled), "link": item.link,
+                                       "next_video": item.next_video},
             "instructions": steps, "warnings": warnings}
     if operation:
         data["operation"] = operation
@@ -353,7 +355,8 @@ def _record(ctx):
         raise gate.Refusal("--provider goes with --evidence")
     entry = gate.record(ctx.manifest, ctx.state, a.item, a.result, ctx.clock.now(), readback=_readback(a),
                         platform_id=a.platform_id, code=a.error_code, message=a.message, owner_approved=a.owner_approved,
-                        op=a.op, error_class=a.error_class, outcome=a.outcome)
+                        op=a.op, error_class=a.error_class, outcome=a.outcome,
+                        next_video_readback=a.next_video_readback)
     written = ctx.write(entry)
     if not a.apply:
         return 0
