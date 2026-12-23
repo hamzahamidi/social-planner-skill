@@ -1,0 +1,83 @@
+{
+ "read_from": "YouTube Studio, Analytics, Advanced mode, Content table, lifetime. Add the columns Views, Stayed to watch, Average view duration, Average percentage viewed, Thumbnail click-through rate, Subscribers and Likes",
+ "entries": [
+  {
+   "id": "youtube.short.stayed",
+   "platform": "youtube",
+   "kinds": [
+    "short"
+   ],
+   "signal": "Whether people choose to watch a recommended video or ignore it. For a Short, the closest number in Studio is Stayed to watch",
+   "do": "Put the payoff or the question in the first 2 seconds",
+   "test": "Two Shorts on one topic with different first 2 seconds",
+   "metric": "stayed_to_watch_pct",
+   "per": null,
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/11914225",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "youtube.video.chosen",
+   "platform": "youtube",
+   "kinds": [
+    "video"
+   ],
+   "signal": "Whether people choose or ignore a video when YouTube offers it",
+   "do": "Work on the title and thumbnail before the edit is final. Change them later only when the click rate is low",
+   "test": "Studio's title and thumbnail A/B test on one video",
+   "metric": "thumbnail_ctr_pct",
+   "per": null,
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/11914225",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "youtube.watched",
+   "platform": "youtube",
+   "kinds": [
+    "short",
+    "video"
+   ],
+   "signal": "How long people watch, in time and as a share of the length",
+   "do": "Cut everything the viewer can skip without losing the point",
+   "test": "The same story at two lengths",
+   "metric": "avg_pct_viewed",
+   "per": null,
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/11914225",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "youtube.satisfaction",
+   "platform": "youtube",
+   "kinds": [
+    "short",
+    "video"
+   ],
+   "signal": "Likes, dislikes, \"not interested\" and viewer surveys",
+   "do": "Deliver what the title promises",
+   "test": "A title that states the answer against one that asks the question",
+   "metric": "likes",
+   "per": "views",
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/16089387",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "youtube.length_free",
+   "platform": "youtube",
+   "kinds": [
+    "short",
+    "video"
+   ],
+   "signal": "YouTube names no ideal length. A weak video does not penalise the channel, and the Shorts feed may favour recent Shorts",
+   "do": "Choose the length the story needs, and do not delete a weak video to protect the channel",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/16559651",
+   "verified": "2026-12-23"
+  }
+ ]
+}

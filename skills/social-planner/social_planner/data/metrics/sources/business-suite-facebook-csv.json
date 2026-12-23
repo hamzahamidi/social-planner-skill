@@ -32,6 +32,7 @@
     "Shares": "shares",
     "Saves": "saves",
     "Follows": "follows_from_post",
-    "Link clicks": "link_clicks"
+    "Link clicks": "link_clicks",
+    "Average watch time": "avg_view_duration_s"
   }
 }

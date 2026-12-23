@@ -1,5 +1,5 @@
 {
-  "read": "2026-12-19",
+  "read": "2026-12-23",
   "metrics": {
     "views": {
       "unit": "count",
@@ -21,7 +21,9 @@
       "unit": "seconds",
       "platforms": [
         "youtube",
-        "instagram"
+        "instagram",
+        "facebook",
+        "tiktok"
       ]
     },
     "retention_pct_at_3s": {
@@ -89,6 +91,24 @@
       "unit": "count",
       "platforms": [
         "store"
+      ]
+    },
+    "stayed_to_watch_pct": {
+      "unit": "percent",
+      "platforms": [
+        "youtube"
+      ]
+    },
+    "avg_pct_viewed": {
+      "unit": "percent",
+      "platforms": [
+        "youtube"
+      ]
+    },
+    "thumbnail_ctr_pct": {
+      "unit": "percent",
+      "platforms": [
+        "youtube"
       ]
     }
   },

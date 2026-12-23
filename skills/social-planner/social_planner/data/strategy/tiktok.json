@@ -1,0 +1,31 @@
+{
+ "read_from": "TikTok Studio, Analytics, Content: views, average watch time, watched full video, likes, comments and shares",
+ "entries": [
+  {
+   "id": "tiktok.watched",
+   "platform": "tiktok",
+   "kinds": null,
+   "signal": "Videos a viewer finished, liked, shared or skipped, and what similar viewers did. TikTok publishes no weights",
+   "do": "Make the first second and the ending worth staying for",
+   "test": "The same video with two openings",
+   "metric": "avg_view_duration_s",
+   "per": null,
+   "label": "official",
+   "source": "https://www.tiktok.com/transparency/en/recommendation-system",
+   "verified": "2026-12-23"
+  },
+  {
+   "id": "tiktok.similar",
+   "platform": "tiktok",
+   "kinds": null,
+   "signal": "Videos too similar to others in the same feed are replaced, for example those using the same sound",
+   "do": "Change the sound and the opening between cuts of one source",
+   "test": "Two cuts of one source with different sounds",
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://www.tiktok.com/transparency/en/recommendation-system",
+   "verified": "2026-12-23"
+  }
+ ]
+}
