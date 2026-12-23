@@ -43,6 +43,10 @@ Do this before filling or extending a calendar, whenever the channel covers more
 
 An empty day is not a reason to post whatever is left over. If one topic has no unused posts, tell the owner what is missing instead of filling the days with another topic.
 
+## Every YouTube upload leads somewhere
+
+A viewer who reaches the end should have a next video to click. Set `next_video` on every YouTube Short and video, and propose `"require_next_video": true` under `rules` so none is forgotten. A Short takes a Related video, usually the full video it was cut from. A video takes an end screen with that video and a Subscribe button, so leave its last 5 to 20 seconds free of text where the tiles go. Use `false` only when the owner wants no next video.
+
 ## Workflow
 
 1. **Validate.** Run `validate`. Fix errors before any upload.
@@ -61,7 +65,7 @@ An empty day is not a reason to post whatever is left over. If one topic has no 
    2. Run `next --apply`. It prints one item, its caption, the steps and a reservation such as `--op 3f9c2a1b7d40`. Pass that `--op` to `record`: only the agent holding the reservation can record the item.
    3. Upload that one item in the UI, to one platform, with the caption pasted exactly.
    4. Open the saved post and read the caption back in full.
-   5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --op <op> --apply`. Use `--title-readback` for a YouTube title. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --op <op> --apply` instead. Copy the page's message into `--message`: the planner classifies the error from the code and the message. An error it cannot classify blocks the Meta login. Pass `--outcome none` only when you can see that nothing was saved, such as the composer still open with Schedule disabled, and say so in `--message`. A composer refusal with `--outcome none` takes no slot. `--class` can only make an error stricter.
+   5. Run `record <id> --result uploaded --caption-readback-file <file> --platform-id <id> --op <op> --apply`. Use `--title-readback` for a YouTube title. When the item has a `next_video`, set the Related video (Short) or end screen (video) first, reload, and pass the saved link with `--next-video-readback`. A file keeps line breaks intact. On any error, run `record <id> --result error --error-code <code> --message <text> --op <op> --apply` instead. Copy the page's message into `--message`: the planner classifies the error from the code and the message. An error it cannot classify blocks the Meta login. Pass `--outcome none` only when you can see that nothing was saved, such as the composer still open with Schedule disabled, and say so in `--message`. A composer refusal with `--outcome none` takes no slot. `--class` can only make an error stricter.
    6. Repeat from step 2 until `next` refuses. `next` hands out the earliest pending item. When the owner names the posts to do first, pass `--item ID` for each: the pacing rules and blocks still apply. Then run `session end --apply` and report.
 5. **Stories.** Run `stories`. Run `weekly` each Monday after reading the Weekly plan card, and plan Stories to fill the reachable gaps. A Story with a link sticker is posted by hand, because the Instagram API cannot add link stickers. Tell the owner which ones those are.
 6. **Status.** At any time, `status` shows the session, the blocks, the pending item, a count per item state, when the next Meta upload is allowed, and each item that needs attention with the step that resolves it.
@@ -99,7 +103,7 @@ stories [OBSERVED.json...]
 mix [OBSERVED.json...]
 session start|end --apply
 next [--platform youtube|facebook|instagram|x] [--item ID] --apply
-record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--platform-id ID] --op OP --apply
+record ID --result uploaded --caption-readback-file FILE [--title-readback TEXT] [--next-video-readback ID] [--platform-id ID] --op OP --apply
 record ID --result error [--error-code CODE] --message TEXT [--outcome none|unknown] [--class CLASS] --op OP --apply
 record ID --result caption-fixed --caption-readback-file FILE --apply
 record ID --result draft-deleted --platform-id DRAFT_ID --owner-approved --apply
@@ -176,7 +180,7 @@ Write one file for each platform and account screen you read:
 
 ## Manifest
 
-Each platform post is one item, with `id`, `platform`, `kind`, `render`, `caption` (or `caption_file`), `scheduled` and `language`. Items can also carry `account`, `group`, `title` (YouTube), `link`, `story`, `topic` and `replaces` (the id of the item this one replaces). See `examples/manifest.json` in the repository, and the README for every field and rule.
+Each platform post is one item, with `id`, `platform`, `kind`, `render`, `caption` (or `caption_file`), `scheduled` and `language`. Items can also carry `account`, `group`, `title` (YouTube), `next_video` (YouTube), `link`, `story`, `topic` and `replaces` (the id of the item this one replaces). See `examples/manifest.json` in the repository, and the README for every field and rule.
 
 ## Common mistakes
 

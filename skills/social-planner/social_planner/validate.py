@@ -32,7 +32,7 @@ def validate(manifest, state, now: datetime, probe) -> list:
 
     if manifest.rules.approval == "none":
         add("warning", None, 'rules.approval is "none", so next uploads items the owner never approved; set it to '
-                             '"hash" and use plan and approve. "hash" becomes the default in the next minor release')
+                             '"hash" and use plan and approve. "hash" becomes the default in a later major release')
     for level, message in link_findings(manifest):
         add(level, None, message)
     hashes = {}
@@ -44,6 +44,9 @@ def validate(manifest, state, now: datetime, probe) -> list:
             add("error", it, "caption is empty")
         if it.link and not it.is_story and it.link not in it.caption:
             add("warning", it, f"caption does not contain the link {it.link}")
+        if it.lacks_next_video:
+            add("error" if manifest.rules.require_next_video else "warning", it,
+                "no next_video, so viewers have nowhere to go when it ends; set a video id, or false if that is intended")
         for level, message in text_findings(it):
             add(level, it, message)
         confirmed = item_state(state, it.id, fingerprint(it)) in DONE

@@ -36,6 +36,7 @@ class Rules:
     max_posts_per_day: dict = field(default_factory=dict)
     max_topic_share: Optional[dict] = None
     link_quota: dict = field(default_factory=dict)
+    require_next_video: bool = False
     approval: str = "none"
     duration_limits: dict = field(default_factory=lambda: {k: dict(v) for k, v in DEFAULT_DURATION_LIMITS.items()})
 
@@ -68,6 +69,8 @@ class Item:
     topic: Optional[str] = None
     expires: Optional[datetime] = None
     caption_file: Optional[Path] = None
+    next_video: Optional[str] = None
+    ends_alone: bool = False
 
     @property
     def is_story(self) -> bool:
@@ -76,6 +79,11 @@ class Item:
     @property
     def counts_as_link_post(self) -> bool:
         return bool(self.link) and not self.is_story
+
+    @property
+    def lacks_next_video(self) -> bool:
+        return (self.platform == "youtube" and self.kind in ("short", "video")
+                and not self.next_video and not self.ends_alone)
 
     @property
     def is_meta(self) -> bool:
