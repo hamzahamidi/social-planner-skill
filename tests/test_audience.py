@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from social_planner import audience
+from social_planner.log import append
 from social_planner.requirements import RegistryError
 from tests.helpers import item, op_of
 from tests.test_metrics import MetricsBase
@@ -45,6 +46,10 @@ class RegistryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(RegistryError):
             audience.load(Path(tmp))
 
+    def test_no_task_follows_anyone(self):
+        self.assertEqual({t.id.split(".")[1] for t in audience.registry().values()},
+                         {"invite_reactors", "reply_comments", "reply_replies"})
+
     def test_the_readme_lists_every_task(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for name in audience.registry():
@@ -80,7 +85,6 @@ class AudienceTests(MetricsBase):
         rows = self.rows()
         self.assertEqual({r["platform"] for r in rows.values()}, {"facebook", "instagram", "x"})
         self.assertEqual(rows[INVITE, "main"]["state"], "due")
-        self.assertEqual(rows["facebook.follow_back", "main"]["state"], "off")
         self.assertEqual({r["platform"] for r in self.rows("status", "--platform", "youtube").values()}, {"youtube"})
 
     def test_a_check_settles_the_day_and_the_next_day_is_due_again(self):
@@ -112,6 +116,14 @@ class AudienceTests(MetricsBase):
         self.assertEqual({r["every"] for r in rows.values() if r["platform"] == "x"}, {1})
         self.ok("audience", "set", "all", "--every", "off", "--apply")
         self.assertEqual({r["state"] for r in self.rows().values()}, {"off"})
+
+    def test_a_setting_for_a_removed_task_is_ignored(self):
+        append(self.dir / audience.FILE_NAME, {"cmd": "audience-set", "tasks": ["facebook.follow_back", INVITE],
+                                               "every": 3}, self.clock.now())
+        append(self.dir / audience.FILE_NAME, {"cmd": "audience-done", "task": "facebook.follow_back",
+                                               "account": "main", "waiting": 1, "sent": 0}, self.clock.now())
+        self.assertEqual(self.row()["every"], 3)
+        self.assertNotIn("follow_back", self.ok("audience", "report"))
 
     def test_bad_settings_are_refused(self):
         self.refused("--every or --max", "audience", "set", INVITE)

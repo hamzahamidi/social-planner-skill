@@ -356,7 +356,6 @@ planner.py audience report --days 30
 |---|---|---|---|
 | `facebook.invite_reactors` | Invite people who reacted to a post and do not follow the Page | every day, 50 a day | agent, after approval |
 | `facebook.reply_comments` | Answer comments nobody has answered | every day, 20 a day | agent, after approval |
-| `facebook.follow_back` | Follow back followers of the Page | off, 20 a day | agent, after approval |
 | `instagram.reply_comments` | Answer comments nobody has answered | every day, 20 a day | agent, after approval |
 | `youtube.reply_comments` | Answer comments nobody has answered | every day, 20 a day | agent, after approval |
 | `x.reply_replies` | Answer replies to your posts | every day, 20 a day | the owner, by hand |
@@ -395,7 +394,7 @@ Anything else is reported as ambiguous rather than guessed. Captions are compare
 
 - Reading back the caption the platform saved, in full, and passing it to `record` as read.
 - Never uploading outside `next`, and never using one composer for Facebook and Instagram.
-- Never sending an invite, a follow or a reply the owner did not approve, and never scripting X.
+- Never sending an invite or a reply the owner did not approve, never following anyone from the owner's account, and never scripting X.
 - Never deleting a draft without the owner's yes, and never switching account or provider to get past a block.
 
 ## Learn from each other

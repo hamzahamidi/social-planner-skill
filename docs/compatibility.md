@@ -32,7 +32,7 @@ A stricter safety default is still a breaking change and waits for a major relea
 The owner builds each release by hand and attaches the zip with `SHA256SUMS`. Before tagging, run:
 
 ```bash
-python3 .github/scripts/release_check.py v0.8.0
+python3 .github/scripts/release_check.py v0.9.0
 ```
 
 It fails when the tag differs from `social_planner/__init__.py`, `.claude-plugin/plugin.json` or `plugin.json`, or when `CHANGELOG.md` has no section for the version. It builds the zip with fixed timestamps, so two builds of one commit share a SHA-256, then unpacks it and runs `--version`, `commands` and `requirements` from the copy, which fails when a data file is missing. Pushing the tag runs the same check in the [release-check workflow](../.github/workflows/release-check.yml), which publishes nothing.
