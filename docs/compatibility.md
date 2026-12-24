@@ -13,7 +13,7 @@ A change to anything below that breaks an existing user is a major release. Addi
 | Command names and arguments | `commands` lists them | a new command or optional flag | a command or flag removed or renamed |
 | Exit codes | 0 ok, 1 findings or refusal, 2 bad input | none | any change |
 | `--json` output | the keys each command prints | a new key | a key removed or renamed, or its type changed |
-| Data files under `social_planner/data/` | `errors.json`, `requirements/`, `strategy/` and each later folder | new entries | an id removed or renamed |
+| Data files under `social_planner/data/` | `errors.json`, `requirements/`, `strategy/`, `audience/` and each later folder | new entries | an id removed or renamed |
 
 A stricter safety default is still a breaking change and waits for a major release, with a `validate` warning in the minor releases before it. `rules.approval` is the current example: it defaults to `"none"` and warns.
 
@@ -32,7 +32,7 @@ A stricter safety default is still a breaking change and waits for a major relea
 The owner builds each release by hand and attaches the zip with `SHA256SUMS`. Before tagging, run:
 
 ```bash
-python3 .github/scripts/release_check.py v0.7.0
+python3 .github/scripts/release_check.py v0.8.0
 ```
 
 It fails when the tag differs from `social_planner/__init__.py`, `.claude-plugin/plugin.json` or `plugin.json`, or when `CHANGELOG.md` has no section for the version. It builds the zip with fixed timestamps, so two builds of one commit share a SHA-256, then unpacks it and runs `--version`, `commands` and `requirements` from the copy, which fails when a data file is missing. Pushing the tag runs the same check in the [release-check workflow](../.github/workflows/release-check.yml), which publishes nothing.

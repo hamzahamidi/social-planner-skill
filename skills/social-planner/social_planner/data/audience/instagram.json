@@ -1,0 +1,17 @@
+{
+ "entries": [
+  {
+   "id": "instagram.reply_comments",
+   "platform": "instagram",
+   "task": "Answer comments nobody has answered",
+   "where": "Meta Business Suite, Inbox, the comments section, filtered on Instagram",
+   "send": "Post each approved reply under its comment",
+   "sender": "agent",
+   "every": 1,
+   "max_per_day": 20,
+   "source": "https://www.facebook.com/business/help/294426838452244",
+   "verified": "2026-12-24",
+   "note": "Meta restricts engaging at very high frequencies, by hand or automatically: https://transparency.meta.com/policies/community-standards/spam/"
+  }
+ ]
+}

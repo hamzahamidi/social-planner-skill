@@ -5,7 +5,7 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from . import __version__, analytics_cli, approval, content_commands, gate, pacing, providers, render, requirements, store, variety, weekly
+from . import __version__, analytics_cli, approval, audience_cli, content_commands, gate, pacing, providers, render, requirements, store, variety, weekly
 from .audit import _failed_item, evidence, run_audit
 from .drafts import run_drafts
 from .log import SCHEMA, LogError, TornTail, append, log_path, read_log, stamp
@@ -53,6 +53,7 @@ EFFECTS = {
     "providers": "read", "evidence": "read", "record-external": "write",
 }
 EFFECTS.update(analytics_cli.EFFECTS)
+EFFECTS.update(audience_cli.EFFECTS)
 
 
 def build_parser():
@@ -126,6 +127,7 @@ def build_parser():
     content_commands.register(sub, common)
     providers.add_arguments(sub, common)
     analytics_cli.add_parsers(sub, common)
+    audience_cli.add_parsers(sub, common)
     for name, command in sub.choices.items():
         command.description = f"Effect: {EFFECTS[name]}. {command.description or ''}".strip()
     return parser
@@ -709,6 +711,7 @@ COMMANDS = {
 }
 COMMANDS.update(content_commands.COMMANDS)
 COMMANDS.update(analytics_cli.COMMANDS)
+COMMANDS.update(audience_cli.COMMANDS)
 STATE_CHANGING = {"session", "next", "record", "unblock", "reconcile", "retry", "approve", "record-external"}
 LOG_WRITING = STATE_CHANGING | {"audit", "drafts"}
 
