@@ -78,6 +78,67 @@
    "label": "official",
    "source": "https://support.google.com/youtube/answer/16559651",
    "verified": "2026-12-23"
+  },
+  {
+   "id": "youtube.video.click_range",
+   "platform": "youtube",
+   "kinds": [
+    "video"
+   ],
+   "signal": "Half of channels and videos have a click-through rate between 2% and 10%. Under 100 views or in the first week the range is wider, and a video shown widely on Home gets a lower rate",
+   "do": "Judge a thumbnail against your own videos with similar traffic, and only after 100 views",
+   "test": null,
+   "metric": "thumbnail_ctr_pct",
+   "per": null,
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/7628154",
+   "verified": "2026-12-24"
+  },
+  {
+   "id": "youtube.video.title_test",
+   "platform": "youtube",
+   "kinds": [
+    "video"
+   ],
+   "signal": "Studio's A/B test picks the title or thumbnail with the most watch time, not the most clicks. It can take up to 2 weeks and can end without a winner",
+   "do": "Test versions that look clearly different, and let the test finish before you change anything",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/13861714",
+   "verified": "2026-12-24"
+  },
+  {
+   "id": "youtube.video.surface",
+   "platform": "youtube",
+   "kinds": [
+    "video"
+   ],
+   "signal": "Home relies mainly on what the viewer watched before. Suggested videos rely mainly on the video being watched",
+   "do": "Decide before filming whether the video answers a question people search for or is meant to spread on Home",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/16089387",
+   "verified": "2026-12-24"
+  },
+  {
+   "id": "youtube.formats",
+   "platform": "youtube",
+   "kinds": [
+    "short",
+    "video"
+   ],
+   "signal": "YouTube can recommend your long videos to people who watch your Shorts, and says viewers do not commonly cross over",
+   "do": "Check the traffic sources of the full video before you count on Shorts to bring viewers to it",
+   "test": null,
+   "metric": null,
+   "per": null,
+   "label": "official",
+   "source": "https://support.google.com/youtube/answer/16559651",
+   "verified": "2026-12-24"
   }
  ]
 }
