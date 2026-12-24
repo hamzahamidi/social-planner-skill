@@ -356,7 +356,6 @@ planner.py audience report --days 30
 |---|---|---|---|
 | `facebook.invite_reactors` | Invite people who reacted to a post and do not follow the Page | every day, 50 a day | agent, after approval |
 | `facebook.reply_comments` | Answer comments nobody has answered | every day, 20 a day | agent, after approval |
-| `facebook.follow_back` | Follow back followers of the Page | off, 20 a day | agent, after approval |
 | `instagram.reply_comments` | Answer comments nobody has answered | every day, 20 a day | agent, after approval |
 | `youtube.reply_comments` | Answer comments nobody has answered | every day, 20 a day | agent, after approval |
 | `x.reply_replies` | Answer replies to your posts | every day, 20 a day | the owner, by hand |
@@ -364,7 +363,7 @@ planner.py audience report --days 30
 - **How often.** `audience set` takes a task, a platform or `all`. `--every` takes `daily`, `weekly`, `off` or a number of days up to 90, and `--max` sets the most invites or replies a day. The planner never starts itself: a scheduled task in your agent host runs the daily check.
 - **Limits.** The daily numbers are this project's own. Meta publishes no number, but it [restricts very frequent engagement](https://transparency.meta.com/policies/community-standards/spam/), manual or automatic. `audience done` warns when the day goes over.
 - **X.** X can suspend an account for [scripting its website](https://help.x.com/en/rules-and-policies/x-automation), and an AI reply bot needs its written approval. The agent drafts, and the owner posts.
-- **Approval.** `--sent` needs `--approved-by`. The CLI sends nothing itself.
+- **Approval.** `--sent` needs `--approved-by`. The CLI sends nothing itself. The owner can give a standing yes for Facebook invites, so a scheduled run sends them within the daily limit. Replies always need a yes to the exact text.
 - **Holds.** `--stopped "message"` records a warning from the platform and holds its tasks until `audience resume` with the owner's words. Facebook and Instagram are held together. A `pause`, or a restriction, unknown or auth block on the Meta login, holds them too.
 - **Privacy.** `audience.jsonl` beside the manifest holds settings, counts, the approver's name and any warning text. It never holds the people invited or their comments.
 
@@ -395,7 +394,7 @@ Anything else is reported as ambiguous rather than guessed. Captions are compare
 
 - Reading back the caption the platform saved, in full, and passing it to `record` as read.
 - Never uploading outside `next`, and never using one composer for Facebook and Instagram.
-- Never sending an invite, a follow or a reply the owner did not approve, and never scripting X.
+- Never sending an invite or a reply the owner did not approve, never following anyone from the owner's account, and never scripting X.
 - Never deleting a draft without the owner's yes, and never switching account or provider to get past a block.
 
 ## Learn from each other

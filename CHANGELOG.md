@@ -2,6 +2,13 @@
 
 Every release follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) against the contract in [docs/compatibility.md](docs/compatibility.md). Each release's assets and checksums are on its [GitHub release](https://github.com/hamzahamidi/social-planner-skill/releases).
 
+## 0.9.0 (2026-12-24)
+
+Keeps the audience check to invites and replies.
+
+- `facebook.follow_back` is removed. The check invites people to follow the owner and never follows anyone from the owner's account. Settings and counts already stored for that task are ignored; nothing needs migrating.
+- The owner can approve Facebook invites once for every day, so a scheduled run sends them within the daily limit. Replies still need a yes to the exact text.
+
 ## 0.8.0 (2026-12-24)
 
 Adds a daily check for people to invite and comments to answer.

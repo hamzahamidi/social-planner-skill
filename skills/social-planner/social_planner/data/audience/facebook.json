@@ -25,19 +25,6 @@
    "source": "field report, one Page, December 2026",
    "verified": "2026-12-24",
    "note": "Meta restricts engaging at very high frequencies, by hand or automatically: https://transparency.meta.com/policies/community-standards/spam/"
-  },
-  {
-   "id": "facebook.follow_back",
-   "platform": "facebook",
-   "task": "Follow back followers of the Page",
-   "where": "Facebook as the Page, Creator Dashboard, Engagement, Invite people, \"See followers you can follow back\"",
-   "send": "Follow back the approved people only",
-   "sender": "agent",
-   "every": 0,
-   "max_per_day": 20,
-   "source": "field report, one Page, December 2026",
-   "verified": "2026-12-24",
-   "note": "Off until the owner turns it on: the follow is public. Meta restricts engaging at very high frequencies, by hand or automatically: https://transparency.meta.com/policies/community-standards/spam/"
   }
  ]
 }
