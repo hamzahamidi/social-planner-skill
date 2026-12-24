@@ -363,7 +363,7 @@ planner.py audience report --days 30
 - **How often.** `audience set` takes a task, a platform or `all`. `--every` takes `daily`, `weekly`, `off` or a number of days up to 90, and `--max` sets the most invites or replies a day. The planner never starts itself: a scheduled task in your agent host runs the daily check.
 - **Limits.** The daily numbers are this project's own. Meta publishes no number, but it [restricts very frequent engagement](https://transparency.meta.com/policies/community-standards/spam/), manual or automatic. `audience done` warns when the day goes over.
 - **X.** X can suspend an account for [scripting its website](https://help.x.com/en/rules-and-policies/x-automation), and an AI reply bot needs its written approval. The agent drafts, and the owner posts.
-- **Approval.** `--sent` needs `--approved-by`. The CLI sends nothing itself.
+- **Approval.** `--sent` needs `--approved-by`. The CLI sends nothing itself. The owner can give a standing yes for Facebook invites, so a scheduled run sends them within the daily limit. Replies always need a yes to the exact text.
 - **Holds.** `--stopped "message"` records a warning from the platform and holds its tasks until `audience resume` with the owner's words. Facebook and Instagram are held together. A `pause`, or a restriction, unknown or auth block on the Meta login, holds them too.
 - **Privacy.** `audience.jsonl` beside the manifest holds settings, counts, the approver's name and any warning text. It never holds the people invited or their comments.
 

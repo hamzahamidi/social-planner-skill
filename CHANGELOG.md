@@ -7,6 +7,7 @@ Every release follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 Keeps the audience check to invites and replies.
 
 - `facebook.follow_back` is removed. The check invites people to follow the owner and never follows anyone from the owner's account. Settings and counts already stored for that task are ignored; nothing needs migrating.
+- The owner can approve Facebook invites once for every day, so a scheduled run sends them within the daily limit. Replies still need a yes to the exact text.
 
 ## 0.8.0 (2026-12-24)
 

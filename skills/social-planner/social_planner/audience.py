@@ -197,7 +197,8 @@ def status_text(rows, file) -> str:
         lines.append("")
     if not rows:
         lines += ["No task: the manifest has no items. Name a platform with audience status --platform.", ""]
-    lines += ["Nothing is sent without the owner's yes to the exact people and replies. The daily limits are this "
+    lines += ["Nothing is sent without the owner's yes: to the exact replies, and to the exact "
+              "people unless they gave a standing yes for invites. The daily limits are this "
               "project's own, not the platforms'.",
               f"Change them with: audience set TASK|PLATFORM|all --every daily|weekly|off|N --max N --apply ({file})"]
     return "\n".join(lines)
