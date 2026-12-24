@@ -265,7 +265,7 @@ def _audit(ctx):
         append(ctx.log, entry, ctx.clock.now())
     s = report.summary()
     return 1 if any(s[k] for k in ("missing", "caption_problems", "ambiguous", "thin_days", "story_weeks_off",
-                               "variety", "reading_warnings", "id_problems")) else 0
+                               "variety", "reading_warnings", "id_problems", "moved")) else 0
 
 
 def _drafts(ctx):
@@ -568,7 +568,7 @@ def _plan(ctx):
     for row in shown["items"]:
         it = ctx.manifest.by_id(row["item"])
         extra = (f", expires {it.expires.astimezone(tz):%Y-%m-%d %H:%M}" if it.expires else "") + (
-            ", has a link" if it.link else "")
+            f", link {it.link}" if it.link else "")
         lines.append(f"  {it.id}: {it.platform} {it.kind} for {it.scheduled.astimezone(tz):%Y-%m-%d %H:%M}{extra}")
         lines.append(f"    caption: {it.caption[:120]}{'...' if len(it.caption) > 120 else ''}")
     if shown["expired"]:
@@ -583,7 +583,9 @@ def _plan(ctx):
     return 0
 
 
-DIFF_TEXT = {"create": "to upload", "live": "live as planned", "changed": "live with a different caption",
+DIFF_TEXT = {"create": "to upload", "live": "live as planned", "moved": "on the platform at a different time",
+             "changed": "live with a different caption",
+             "unreadable": "caption cut off or incomplete; read the full caption again",
              "failed": "failed on the platform", "missing": "recorded but not seen",
              "ambiguous": "more than one row could be this post; read again with ids or full captions",
              "unread": "outside the days the readings cover", "unplanned": "on the platform, not in the manifest"}
@@ -596,12 +598,14 @@ def _diff(ctx):
     result["reading_warnings"] = [p for r in readings
                                   for p in reading_problems(ctx.manifest, r, ctx.clock.now(), AUDIT_MAX_AGE_HOURS)]
     lines = [f"WARNING: {p}" for p in result["reading_warnings"]]
+    moved = {m.item.id: render.moved_text(m) for m in found if m.moved}
     for category in approval.CATEGORIES:
-        names = result[category]
+        names = [moved[n] for n in result[category]] if category == "moved" else result[category]
         lines.append(f"{category} ({DIFF_TEXT[category]}): {len(names)}")
         lines += [f"  {n}" for n in names]
     ctx.emit("\n".join(lines), result)
-    return 1 if any(result[c] for c in ("changed", "failed", "missing", "ambiguous", "reading_warnings")) else 0
+    return 1 if any(result[c] for c in ("moved", "changed", "unreadable", "failed", "missing", "ambiguous",
+                                           "reading_warnings")) else 0
 
 
 def _approve(ctx):

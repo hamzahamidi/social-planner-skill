@@ -1,10 +1,12 @@
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Optional
 
 from .captions import compare, looks_truncated
 from .timeutil import local_date
 
 DURATION_TOLERANCE_S = 0.5
+PUBLISH_MARGIN = timedelta(minutes=15)
 
 
 @dataclass
@@ -13,6 +15,13 @@ class Match:
     observed: Optional[object]
     how: str
     caption_ok: Optional[bool] = None
+
+    @property
+    def moved(self) -> bool:
+        if self.item is None or self.observed is None or self.observed.scheduled is None:
+            return False
+        margin = PUBLISH_MARGIN if self.observed.status == "published" else timedelta(0)
+        return abs(_slot(self.observed.scheduled) - _slot(self.item.scheduled)) > margin
 
 
 def _slot(dt):
@@ -48,11 +57,12 @@ def match(manifest, readings, state, durations) -> list:
     results = []
 
     def pair(it, ob, how):
-        items.remove(it)
+        if it in items:
+            items.remove(it)
         observed.remove(ob)
         results.append(Match(it, ob, how, caption_status(it, ob)))
 
-    for it in list(items):
+    for it in manifest.items:
         ids = state.platform_ids.get(it.id, [])
         for ob in observed:
             if ob.platform_id and ob.platform_id in ids and (ob.platform, ob.account) == (it.platform, it.account):

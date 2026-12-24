@@ -24,14 +24,14 @@ The planner turns each of these into a check or a refusal.
 | Command | Purpose |
 |---|---|
 | `validate` | Checks the manifest before any upload: missing or broken renders (`ffprobe` duration, size and codec), empty captions, invalid or past dates, and the same video reused on one account |
-| `audit` | Compares the manifest with what the agent read on each platform. Reports missing posts, days below your minimum, captionless or wrong captions, ambiguous rows, ghosts and unplanned posts |
+| `audit` | Compares the manifest with what the agent read on each platform. Reports missing posts, posts moved to another time, days below your minimum, captionless or wrong captions, ambiguous rows, ghosts and unplanned posts |
 | `drafts` | Lists drafts whose replacement is verified and live, each with its replacement, plus the drafts to keep and why. It deletes nothing |
 | `stories` | Story coverage per week, with the ones that need a link sticker marked as manual |
 | `mix` | Posts per topic per week on each platform and account. Give it observed files to include what is already live |
 | `session`, `next`, `record` | The upload gate. It issues one upload at a time, paces Meta, and verifies the caption read back from the platform |
 | `weekly` | Which targets on Meta's Weekly plan card fit under the pacing rules before the plan ends. Ad tasks are skipped |
 | `commands` | Every command with its effect: `read` changes nothing, `write` appends to a log, `destructive` can remove or rewrite state (`doctor --repair`, `--break-lock`). Each command's `--help` states it too |
-| `diff` | The manifest against what the platform shows: to upload, live as planned, live with a different caption, failed, recorded but not seen, and posts that are not in the manifest |
+| `diff` | The manifest against what the platform shows: to upload, live as planned, moved to another time, live with a different caption, caption unreadable, failed, recorded but not seen, and posts that are not in the manifest |
 | `plan`, `approve` | `plan` lists what `next` would issue, in order, with a hash. `approve` records the owner's name against that hash. With `rules.approval: "hash"`, `next` refuses an item outside the approved plan or changed since, render file included |
 | `pause`, `resume` | Stop `next` for every manifest in the planner home, and lift that stop. Both need the owner's reason |
 | `metrics`, `experiment` | Import results from YouTube Studio and Business Suite exports or a dashboard reading, compare posts only at the same age (24 h, 7 d or 30 d), check an import against its source, and write a hypothesis before its results exist. See [Learning from results](#learning-from-results) |

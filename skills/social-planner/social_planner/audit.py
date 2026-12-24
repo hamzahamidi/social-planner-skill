@@ -22,6 +22,7 @@ class AuditReport:
     other_posts: list = field(default_factory=list)
     reading_warnings: list = field(default_factory=list)
     id_problems: list = field(default_factory=list)
+    moved: list = field(default_factory=list)
 
     def live_matches(self) -> dict:
         return {
@@ -54,6 +55,7 @@ class AuditReport:
             "variety": len(self.variety),
             "reading_warnings": len(self.reading_warnings),
             "id_problems": len(self.id_problems),
+            "moved": len(self.moved),
         }
 
 
@@ -90,6 +92,7 @@ def run_audit(manifest, readings, state, durations, now) -> AuditReport:
         no_topic=variety.without_topic(posts, manifest.rules),
         other_posts=variety.unplanned_posts(matches, manifest.timezone),
         id_problems=_id_problems(matches, state),
+        moved=[m for m in matches if m.moved],
     )
 
 

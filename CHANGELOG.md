@@ -2,6 +2,15 @@
 
 Every release follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) against the contract in [docs/compatibility.md](docs/compatibility.md). Each release's assets and checksums are on its [GitHub release](https://github.com/hamzahamidi/social-planner-skill/releases).
 
+## 0.10.0 (2026-12-24)
+
+Reports what differs from the plan more exactly.
+
+- `audit` and `diff` list posts whose time differs from the plan, matched by their platform id. A scheduled post must match to the minute; a published one has 15 minutes. A post moved to a day outside its planned range is found too.
+- With `rules.approval: "hash"`, changing the `link` or `expires` of an approved item needs a new approval. `plan` prints the link. **Migration:** items that have a link or an expiry need approving once more after the update; the others keep their approval.
+- `diff` lists a caption it could not read in full under `unreadable`, no longer under `changed`.
+- `audit` and `diff` exit 1 when a post has moved.
+
 ## 0.9.0 (2026-12-24)
 
 Keeps the audience check to invites and replies.

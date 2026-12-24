@@ -1,5 +1,6 @@
 import hashlib
 import json
+from datetime import timezone
 from typing import Optional
 
 from .audit import _failed_item
@@ -16,6 +17,15 @@ def render_hash(item) -> Optional[str]:
     return sha256(item.render)[:16]
 
 
+def approved_fingerprint(item) -> str:
+    """Kept apart from fingerprint, which old logs hold: adding a field there marks recorded uploads as changed."""
+    extra = {"link": item.link, "expires": item.expires.astimezone(timezone.utc).isoformat() if item.expires else None}
+    extra = {k: v for k, v in extra.items() if v}
+    if not extra:
+        return fingerprint(item)
+    return hashlib.sha256(json.dumps([fingerprint(item), extra], sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
 def upcoming(manifest, state, now) -> list:
     return [it for it in sorted(manifest.items, key=lambda i: (i.scheduled, i.id))
             if issuable(state, it.id) and it.scheduled > now and not (it.expires and it.expires <= now)]
@@ -25,7 +35,7 @@ def plan(manifest, state, now) -> dict:
     items = upcoming(manifest, state, now)
     rows = [{"item": it.id, "platform": it.platform, "kind": it.kind, "scheduled": it.scheduled.isoformat(),
              "expires": it.expires.isoformat() if it.expires else None, "link": it.link,
-             "fp": fingerprint(it), "render": render_hash(it)} for it in items]
+             "fp": approved_fingerprint(it), "render": render_hash(it)} for it in items]
     signed = sorted((r["item"], r["fp"], r["render"]) for r in rows)
     digest = hashlib.sha256(json.dumps(signed).encode("utf-8")).hexdigest()[:16]
     rules = manifest.rules
@@ -51,13 +61,13 @@ def check(manifest, state, item) -> Optional[str]:
     approved = state.approved.get(item.id)
     if approved is None:
         return f"{item.id} is not in an approved plan; show the owner plan and run approve with their name"
-    if approved["fp"] != fingerprint(item) or approved["render"] != render_hash(item):
+    if approved["fp"] != approved_fingerprint(item) or approved["render"] != render_hash(item):
         return (f"{item.id} changed since approval by {approved['by']}; show the owner plan again and run "
                 "approve with their name")
     return None
 
 
-CATEGORIES = ("create", "live", "changed", "failed", "missing", "ambiguous", "unread", "unplanned")
+CATEGORIES = ("create", "live", "moved", "changed", "unreadable", "failed", "missing", "ambiguous", "unread", "unplanned")
 
 
 def diff(manifest, state, readings, matches, now) -> dict:
@@ -86,7 +96,12 @@ def diff(manifest, state, readings, matches, now) -> dict:
         elif it.id in failed or (m is not None and m.observed.status == "failed"):
             out["failed"].append(it.id)
         elif m is not None:
-            out["live" if m.caption_ok else "changed"].append(it.id)
+            if m.moved:
+                out["moved"].append(it.id)
+            if m.caption_ok is not True:
+                out["changed" if m.caption_ok is False else "unreadable"].append(it.id)
+            elif not m.moved:
+                out["live"].append(it.id)
         elif it.id in waiting:
             out["create"].append(it.id)
         else:
