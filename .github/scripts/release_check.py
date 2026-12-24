@@ -53,7 +53,8 @@ def starts_from_zip(out: Path) -> str:
         manifest = Path(tmp) / "manifest.json"
         manifest.write_text('{"version": 1, "timezone": "UTC", "items": []}', encoding="utf-8")
         for args in (["--version"], ["commands"], ["--manifest", str(manifest), "requirements"],
-                     ["--manifest", str(manifest), "strategy", "--platform", "youtube"]):
+                     ["--manifest", str(manifest), "strategy", "--platform", "youtube"],
+                     ["--manifest", str(manifest), "audience", "status", "--platform", "facebook"]):
             run = subprocess.run([sys.executable, "-I", str(planner), *args], capture_output=True, text=True,
                                  env=dict(os.environ, SOCIAL_PLANNER_HOME=str(Path(tmp) / "home")))
             if run.returncode != 0:
@@ -75,7 +76,7 @@ def main(argv=None) -> int:
         problems.append(f"CHANGELOG.md has no '## {version}' section")
     data = SKILL / "social_planner" / "data"
     if not (data / "errors.json").is_file() or not all(
-            any((data / name).glob("*.json")) for name in ("requirements", "strategy")):
+            any((data / name).glob("*.json")) for name in ("requirements", "strategy", "audience")):
         problems.append("social_planner/data is incomplete: the zip would not start")
     for problem in problems:
         print(f"FAIL: {problem}")

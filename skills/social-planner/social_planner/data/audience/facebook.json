@@ -1,0 +1,43 @@
+{
+ "entries": [
+  {
+   "id": "facebook.invite_reactors",
+   "platform": "facebook",
+   "task": "Invite people who reacted to a post and do not follow the Page",
+   "where": "Facebook as the Page, Creator Dashboard, Engagement, Invite people. Each post shows how many people can be invited",
+   "send": "Open \"Select people to invite\" on the post, keep the approved people, then press \"Send invites\" once per post",
+   "sender": "agent",
+   "every": 1,
+   "max_per_day": 50,
+   "source": "field report, one Page, December 2026",
+   "verified": "2026-12-24",
+   "note": "Not every Page may have this screen. Meta restricts engaging at very high frequencies, by hand or automatically: https://transparency.meta.com/policies/community-standards/spam/"
+  },
+  {
+   "id": "facebook.reply_comments",
+   "platform": "facebook",
+   "task": "Answer comments nobody has answered",
+   "where": "Facebook as the Page, Creator Dashboard, Engagement, Comments manager, under \"You haven't responded\"",
+   "send": "Post each approved reply under its comment",
+   "sender": "agent",
+   "every": 1,
+   "max_per_day": 20,
+   "source": "field report, one Page, December 2026",
+   "verified": "2026-12-24",
+   "note": "Meta restricts engaging at very high frequencies, by hand or automatically: https://transparency.meta.com/policies/community-standards/spam/"
+  },
+  {
+   "id": "facebook.follow_back",
+   "platform": "facebook",
+   "task": "Follow back followers of the Page",
+   "where": "Facebook as the Page, Creator Dashboard, Engagement, Invite people, \"See followers you can follow back\"",
+   "send": "Follow back the approved people only",
+   "sender": "agent",
+   "every": 0,
+   "max_per_day": 20,
+   "source": "field report, one Page, December 2026",
+   "verified": "2026-12-24",
+   "note": "Off until the owner turns it on: the follow is public. Meta restricts engaging at very high frequencies, by hand or automatically: https://transparency.meta.com/policies/community-standards/spam/"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "entries": [
+  {
+   "id": "x.reply_replies",
+   "platform": "x",
+   "task": "Answer replies to your posts",
+   "where": "X, Notifications, Mentions",
+   "send": "Give the owner each draft to post by hand",
+   "sender": "owner",
+   "every": 1,
+   "max_per_day": 20,
+   "source": "https://help.x.com/en/rules-and-policies/x-automation",
+   "verified": "2026-12-24",
+   "note": "X can suspend an account for scripting its website, and an AI reply bot needs its written approval"
+  }
+ ]
+}

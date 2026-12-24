@@ -1,0 +1,17 @@
+{
+ "entries": [
+  {
+   "id": "youtube.reply_comments",
+   "platform": "youtube",
+   "task": "Answer comments nobody has answered",
+   "where": "YouTube Studio, Community, with the Response status filter on Unresponded",
+   "send": "Post each approved reply under its comment",
+   "sender": "agent",
+   "every": 1,
+   "max_per_day": 20,
+   "source": "https://support.google.com/youtube/answer/9482367",
+   "verified": "2026-12-24",
+   "note": "The help page describes the Studio app"
+  }
+ ]
+}

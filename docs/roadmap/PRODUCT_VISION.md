@@ -36,7 +36,7 @@ It is not a scheduler. Buffer, Metricool, Postiz, Mixpost and Postbase schedule 
 | Small business | "Keep a steady calendar across two products without one crowding out the other" | Topic mix rules (exist), calendar placement, expiry |
 | AI content pipeline | "Render, caption, plan and post from a repository, with a human approving the batch" | Manifest in the repo, `plan`, `diff`, `approve`, JSON output |
 
-**Not for:** agencies managing dozens of clients, social inbox and community management, paid ads, follower growth tactics.
+**Not for:** agencies managing dozens of clients, a full social inbox, paid ads, bought followers or engagement, mass-invite extensions and automatic replies. `audience` covers only a short list of owner-approved invites and replies through the platforms' own tools.
 
 ## Validation against real workflows
 

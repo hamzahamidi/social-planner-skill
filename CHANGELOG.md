@@ -2,6 +2,14 @@
 
 Every release follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) against the contract in [docs/compatibility.md](docs/compatibility.md). Each release's assets and checksums are on its [GitHub release](https://github.com/hamzahamidi/social-planner-skill/releases).
 
+## 0.8.0 (2026-12-24)
+
+Adds a daily check for people to invite and comments to answer.
+
+- `audience` lists the invites and replies due today on Facebook, Instagram, YouTube and X, with where to find them, who sends them and how many are left for the day. `audience set` changes how often each task is due and its daily limit. `audience done` records counts, `audience report` adds them up beside the follower count, and `audience resume` lifts a hold after a platform warning.
+- Invites and replies need the owner's approval. On X the owner posts them, because X can suspend accounts for scripting its website.
+- The product vision allows owner-approved invites and replies through the platforms' own tools.
+
 ## 0.7.0 (2026-12-23)
 
 Shows what each platform ranks on, how your own posts do on it, and what to test next.
