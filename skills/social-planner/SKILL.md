@@ -85,6 +85,7 @@ A viewer who reaches the end should have a next video to click. Set `next_video`
 2. **Read each platform.** For each platform, write one observed JSON file in the format below. Read the list view with every status shown (scheduled, published, drafts, failed), not the calendar view. Expand every caption that ends in "more" before copying it.
 3. **Audit.** Run `audit <observed files> --apply`, and show the owner the report. The report covers:
    - missing posts
+   - posts moved to another time: ask the owner whether they moved it, then either correct the manifest or fix the post with their go-ahead
    - days below the minimum
    - caption problems
    - ambiguous rows

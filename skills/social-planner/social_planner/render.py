@@ -68,7 +68,14 @@ def audit_json(report) -> dict:
         "no_topic": report.no_topic,
         "reading_warnings": report.reading_warnings,
         "id_problems": report.id_problems,
+        "moved": [{"item": m.item.id, "planned": _when(m.item.scheduled), "observed": _when(m.observed.scheduled),
+                   "status": m.observed.status} for m in report.moved],
     }
+
+
+def moved_text(m) -> str:
+    planned = m.item.scheduled
+    return f"{m.item.id}: planned {_when(planned)}, platform shows {_when(m.observed.scheduled.astimezone(planned.tzinfo))}"
 
 
 def audit_text(report) -> str:
@@ -83,6 +90,7 @@ def audit_text(report) -> str:
     section("Readings to redo", report.reading_warnings)
     section("Platform ids that do not match", report.id_problems)
     section("Missing on the platform", [f"{m.item.id}: {m.item.platform} {_when(m.item.scheduled)}" for m in report.missing])
+    section("Moved to another time", [moved_text(m) for m in report.moved])
     section("Days below the minimum", [f"{p} {d.isoformat()}: {n} live, minimum {k}" for p, d, n, k in report.thin_days])
     section("Caption problems", [
         f"{m.item.id}: {'caption unreadable (truncated)' if m.caption_ok is None else 'caption differs'}, "
