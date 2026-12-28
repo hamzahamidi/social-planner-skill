@@ -70,7 +70,7 @@ def _check_meta(state, rules, now, platform=None, tz=None):
     if len(in_session) >= rules.meta_uploads_per_session:
         raise Refusal(f"session cap of {rules.meta_uploads_per_session} Meta uploads reached")
     if state.meta_uploads:
-        wait = (last_upload(state) + timedelta(seconds=rules.meta_gap_seconds) - now).total_seconds()
+        wait = (pacing.gap_end(state, rules) - now).total_seconds()
         if wait > 0:
             raise Refusal(f"wait {math.ceil(wait)} s after the last Meta upload")
     recent = [u for u in state.meta_uploads if u["ts"] > now - timedelta(hours=24)]

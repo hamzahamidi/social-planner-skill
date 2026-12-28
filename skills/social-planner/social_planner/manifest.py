@@ -97,6 +97,10 @@ def _check_volume_rules(rules, problems):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             problems.append(f"rules: {key} must be a whole number of at least 1")
             return
+    extra = rules.meta_gap_random_seconds
+    if isinstance(extra, bool) or not isinstance(extra, int) or extra < 0:
+        problems.append("rules: meta_gap_random_seconds must be a whole number, 0 for none")
+        return
     if rules.meta_uploads_ceiling_24h < rules.meta_uploads_per_24h:
         need = (f"; above {DEFAULT_CEILING} it also needs meta_ceiling_reason with the owner's words"
                 if rules.meta_uploads_per_24h > DEFAULT_CEILING else "")

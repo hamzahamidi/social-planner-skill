@@ -50,7 +50,7 @@ The planner turns each of these into a check or a refusal.
 
 **Meta pacing rules (defaults):**
 - at most 3 uploads per session
-- at least 120 s between uploads
+- at least 120 s between uploads, plus a random extra after each saved upload when `meta_gap_random_seconds` is set
 - at most 10 uploads in any 24 h, rising by 2 after every 7 days with no Meta error record, up to 14; any Meta error sets it back to 10
 - at most 7 of those on Facebook and 7 on Instagram
 - no uploads between 00:00 and 07:00 manifest time
@@ -201,6 +201,7 @@ These rules can be overridden under `rules`, with their defaults:
 |---|---|
 | `meta_uploads_per_session` | 3 |
 | `meta_gap_seconds` | 120 |
+| `meta_gap_random_seconds` | 0. `300` adds a random pause of 0 to 300 s to the gap after each saved Meta upload. It only makes the wait longer: the caps, the session break and the quiet hours stay as they are |
 | `meta_uploads_per_24h` | 10 |
 | `meta_session_break_minutes` | 60 |
 | `meta_ramp_step` | 2, added to the 24 h cap per clean period |
@@ -385,7 +386,7 @@ Anything else is reported as ambiguous rather than guessed. Captions are compare
 
 - Nothing is written without `--apply`, and the log is append-only.
 - One item reserved at a time per Meta login, from any manifest, with a lock so two agents cannot both be handed one.
-- Meta pacing: 3 uploads per session, 120 s apart, 60 minutes between sessions, a 24 h cap from 10 to 14, 7 per platform, and no upload between 00:00 and 07:00.
+- Meta pacing: 3 uploads per session, 120 s apart (plus the random pause when it is set), 60 minutes between sessions, a 24 h cap from 10 to 14, 7 per platform, and no upload between 00:00 and 07:00.
 - A restriction, an unknown error or an auth error blocks the login for every manifest until `unblock` with the owner's words. A caption mismatch blocks until a matching readback.
 - An item already uploaded, or whose outcome is unknown, is never handed out again without `reconcile` or the owner's `retry`.
 - With `rules.approval: "hash"`, only the plan the owner approved, unchanged, is issued. `pause` stops every manifest. An expired item is never issued. With `link_quota`, a linked post past the monthly quota is refused.
