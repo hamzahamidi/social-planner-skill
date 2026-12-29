@@ -106,6 +106,8 @@ A viewer who reaches the end should have a next video to click. Set `next_video`
 Meta defaults:
 
 - 3 uploads per session, 120 s apart, and 60 minutes between sessions.
+- A random pause after each saved upload, when `rules.meta_gap_random_seconds` is set: `next` waits for the 120 s plus a random extra up to that value. Wait the whole time it names, then ask again. Propose `300` to an owner who books many posts in a row. The pause starts once the post is saved, read back and recorded. It never replaces a cap, the session break or the quiet hours.
+- Between two YouTube uploads, pause for a few minutes too, once the first one shows as scheduled. The CLI does not enforce this one.
 - A rolling 24 h cap that starts at 10 and rises by 2 after every 7 days without a Meta error record, up to 14. Any Meta error record, whatever its code, sets it back to 10.
 - At most 7 of those on Facebook and 7 on Instagram, and none in quiet hours (00:00 to 07:00 manifest time).
 - A ceiling above 14 needs the owner's words in `meta_ceiling_reason`. Never raise it on your own.

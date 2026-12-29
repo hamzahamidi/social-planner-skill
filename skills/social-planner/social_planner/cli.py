@@ -576,7 +576,8 @@ def _plan(ctx):
     for n, session in enumerate(shown["meta_sessions"], 1):
         lines.append(f"Meta session {n}: {', '.join(session)}")
     r = shown["rules"]
-    lines.append(f"Meta pacing: {r['meta_uploads_per_session']} per session, {r['meta_gap_seconds']} s apart, "
+    extra = f" plus up to {r['meta_gap_random_seconds']} s at random" if r["meta_gap_random_seconds"] else ""
+    lines.append(f"Meta pacing: {r['meta_uploads_per_session']} per session, {r['meta_gap_seconds']} s apart{extra}, "
                  f"{r['meta_uploads_per_24h']} per 24 h, {r['meta_session_break_minutes']} min between sessions")
     lines.append(f"To approve exactly this plan, the owner runs: approve --hash {shown['hash']} --by <name> --apply")
     ctx.emit("\n".join(lines), shown)

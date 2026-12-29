@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from social_planner import gate
+from social_planner import gate, weekly
 from social_planner.gate import Refusal
 from social_planner.log import stamp
 from social_planner.manifest import load_manifest
@@ -141,6 +141,65 @@ class GateTests(unittest.TestCase):
         self.clock.advance(119)
         self.assertRefused(self.next, "wait 1 s after the last Meta upload")
         self.clock.advance(1)
+        self.assertEqual(self.next()["item"], "ig1")
+
+    def pauses(self, **rules):
+        """The seconds next waits for after each upload, read from its own refusals."""
+        self.use([item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"I{n}") for n in range(10)],
+                 meta_uploads_per_session=20, meta_uploads_per_platform_24h=20, **rules)
+        self.start()
+        waits = []
+        for n in range(8):
+            self.record(self.next(item_id=f"ig{n}")["item"])
+            waited = 0
+            while True:
+                try:
+                    gate.next_item(self.manifest, self.state, self.clock.now(), None, f"ig{n + 1}")
+                    break
+                except Refusal as refused:
+                    self.assertIn("after the last Meta upload", refused.reason)
+                    step = int(refused.reason.split()[1])
+                    waited += step
+                    self.clock.advance(step)
+            waits.append(waited)
+        return waits
+
+    def test_a_random_pause_is_added_to_the_gap_and_never_shortens_it(self):
+        waits = self.pauses(meta_gap_seconds=120, meta_gap_random_seconds=300)
+        self.assertTrue(all(120 <= w <= 420 for w in waits), waits)
+        self.assertGreater(len(set(waits)), 4, waits)
+
+    def test_without_the_random_rule_the_gap_is_fixed(self):
+        self.assertEqual(set(self.pauses(meta_gap_seconds=120)), {120})
+
+    def test_asking_again_does_not_draw_a_new_pause(self):
+        self.use([item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"I{n}") for n in range(3)],
+                 meta_gap_random_seconds=300)
+        self.start()
+        self.record(self.next()["item"])
+        seen = set()
+        for _ in range(5):
+            with self.assertRaises(Refusal) as ctx:
+                self.next()
+            seen.add(ctx.exception.reason)
+        self.assertEqual(len(seen), 1, seen)
+
+    def test_an_error_waits_for_the_plain_gap_only(self):
+        self.use([item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"I{n}") for n in range(3)],
+                 meta_gap_random_seconds=300)
+        self.start()
+        issued = self.next()["item"]
+        self.entries.append(stamp({"cmd": "record", "item": issued, "platform": "instagram", "result": "error",
+                                   "class": "rejected", "outcome": "unknown", "counts": True}, self.clock.now()))
+        self.assertRefused(lambda: self.next(item_id="ig1"), "wait 120 s after the last Meta upload")
+
+    def test_next_allowed_waits_for_the_random_pause(self):
+        self.use([item(f"ig{n}", scheduled=f"2026-12-{15 + n}T19:00", caption=f"I{n}") for n in range(3)],
+                 meta_gap_random_seconds=300)
+        self.start()
+        self.record(self.next()["item"])
+        allowed = weekly.next_allowed(self.state, self.manifest.rules, self.manifest.timezone, self.clock.now())
+        self.clock.advance((allowed - self.clock.now()).total_seconds())
         self.assertEqual(self.next()["item"], "ig1")
 
     def use(self, items, **rules):

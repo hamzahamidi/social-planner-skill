@@ -2,6 +2,15 @@
 
 Every release follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) against the contract in [docs/compatibility.md](docs/compatibility.md). Each release's assets and checksums are on its [GitHub release](https://github.com/hamzahamidi/social-planner-skill/releases).
 
+## 0.11.0 (2026-12-29)
+
+Adds a random pause after each saved Meta upload.
+
+- `rules.meta_gap_random_seconds` adds a random extra, from 0 to that many seconds, to `meta_gap_seconds` after each saved upload. It is 0 by default, so nothing changes until the owner sets it. `next`, `status` and `weekly` use the same pause, and asking again does not change it. An upload that ended in an error waits for the plain gap.
+- `plan` prints the random pause, and its `--json` rules hold `meta_gap_random_seconds`. An approved plan stays approved when the rule changes.
+- The skill asks the agent to pause between YouTube uploads as well.
+- Older planners refuse a manifest that has the new rule, so update every installed copy first.
+
 ## 0.10.0 (2026-12-24)
 
 Reports what differs from the plan more exactly.

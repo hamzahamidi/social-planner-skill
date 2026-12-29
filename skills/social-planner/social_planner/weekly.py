@@ -80,10 +80,11 @@ def slots(state, rules, tz, now, ends_at, wanted):
     history = [(u["ts"], u.get("platform")) for u in state.meta_uploads]
     in_session = len(state.session_meta_uploads()) if state.session else rules.meta_uploads_per_session
     last = max((ts for ts, _ in history), default=None)
+    free = pacing.gap_end(state, rules)
     taken = []
     t = now.replace(second=0, microsecond=0) + (STEP if now.second or now.microsecond else timedelta(0))
     while t < ends_at and wanted:
-        if pacing.in_quiet_hours(rules, tz, t) or (last and t < last + timedelta(seconds=rules.meta_gap_seconds)):
+        if pacing.in_quiet_hours(rules, tz, t) or (free and t < free):
             t += STEP
             continue
         if in_session >= rules.meta_uploads_per_session:
@@ -104,6 +105,7 @@ def slots(state, rules, tz, now, ends_at, wanted):
         taken.append((t, pick))
         in_session += 1
         last = t
+        free = t + pacing.longest_pause(rules)
         t += STEP
     return taken
 

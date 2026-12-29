@@ -62,11 +62,17 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(m.items[0].account, "main")
         self.assertEqual(m.rules.meta_uploads_per_session, 3)
         self.assertEqual(m.rules.meta_gap_seconds, 120)
+        self.assertEqual(m.rules.meta_gap_random_seconds, 0)
         self.assertEqual(m.rules.meta_uploads_per_24h, 10)
         self.assertEqual(m.rules.meta_session_break_minutes, 60)
         self.assertEqual(m.rules.restriction_codes, ["1390008", "368", "temporarily-blocked"])
         self.assertTrue(m.items[0].is_meta)
         self.assertIs(m.by_id("a"), m.items[0])
+
+    def test_the_random_pause_must_be_a_whole_number(self):
+        for bad in (-1, 1.5, True, "300"):
+            with self.assertRaises(ManifestError):
+                load_manifest(write_manifest(self.dir, [item("a")], meta_gap_random_seconds=bad))
 
     def test_caption_file_is_read(self):
         (self.dir / "cap.txt").write_text("From file\n", encoding="utf-8")

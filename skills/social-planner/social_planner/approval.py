@@ -49,6 +49,7 @@ def plan(manifest, state, now) -> dict:
         "expired": expired,
         "meta_sessions": [meta[n:n + per] for n in range(0, len(meta), per)],
         "rules": {"meta_uploads_per_session": per, "meta_gap_seconds": rules.meta_gap_seconds,
+                  "meta_gap_random_seconds": rules.meta_gap_random_seconds,
                   "meta_uploads_per_24h": rules.meta_uploads_per_24h,
                   "meta_session_break_minutes": rules.meta_session_break_minutes,
                   "link_quota": rules.link_quota, "approval": rules.approval},

@@ -1,3 +1,4 @@
+import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Optional
@@ -31,6 +32,30 @@ def ramp(state, rules, now) -> Ramp:
     needed = (steps + 1) * rules.meta_ramp_days - clean
     due = None if cap >= rules.meta_uploads_ceiling_24h else start + (elapsed + needed) * DAY
     return Ramp(cap, clean, start, due)
+
+
+def pause_after(upload, rules) -> timedelta:
+    """The gap plus a random extra after a saved upload.
+
+    The extra comes from the upload itself, so every command and every agent sees the same pause and asking again
+    cannot shorten it.
+    """
+    gap = timedelta(seconds=rules.meta_gap_seconds)
+    if not rules.meta_gap_random_seconds or not upload.get("ok"):
+        return gap
+    digest = hashlib.sha256(f"{upload['item']} {upload['ts'].timestamp()}".encode("utf-8")).digest()
+    return gap + timedelta(seconds=int.from_bytes(digest[:8], "big") % (rules.meta_gap_random_seconds + 1))
+
+
+def longest_pause(rules) -> timedelta:
+    return timedelta(seconds=rules.meta_gap_seconds + rules.meta_gap_random_seconds)
+
+
+def gap_end(state, rules) -> Optional[datetime]:
+    if not state.meta_uploads:
+        return None
+    last = max(state.meta_uploads, key=lambda u: u["ts"])
+    return last["ts"] + pause_after(last, rules)
 
 
 def _minutes(text):

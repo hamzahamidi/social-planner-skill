@@ -19,6 +19,7 @@ DEFAULT_TOPIC_SHARE = {"share": None, "days": 14, "min_posts": 4}
 class Rules:
     meta_uploads_per_session: int = 3
     meta_gap_seconds: int = 120
+    meta_gap_random_seconds: int = 0
     meta_uploads_per_24h: int = 10
     meta_session_break_minutes: int = 60
     meta_ramp_step: int = 2
