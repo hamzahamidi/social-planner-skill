@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 
 DAY = timedelta(days=1)
+HOUR = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,8 @@ def ramp(state, rules, now) -> Ramp:
                  if (start < u["ts"] if state.meta_errors else start <= u["ts"]) and (u["ts"] - start) // DAY < elapsed})
     steps = clean // rules.meta_ramp_days
     cap = min(rules.meta_uploads_ceiling_24h, rules.meta_uploads_per_24h + rules.meta_ramp_step * steps)
+    if state.meta_errors and rules.meta_uploads_after_error_24h and not steps:
+        cap = min(cap, rules.meta_uploads_after_error_24h)
     needed = (steps + 1) * rules.meta_ramp_days - clean
     due = None if cap >= rules.meta_uploads_ceiling_24h else start + (elapsed + needed) * DAY
     return Ramp(cap, clean, start, due)
@@ -56,6 +59,13 @@ def gap_end(state, rules) -> Optional[datetime]:
         return None
     last = max(state.meta_uploads, key=lambda u: u["ts"])
     return last["ts"] + pause_after(last, rules)
+
+
+def hour_end(times, rules, now) -> Optional[datetime]:
+    """When the hourly limit next allows an upload, or None when it does now."""
+    limit = rules.meta_uploads_per_hour
+    recent = sorted(t for t in times if t > now - HOUR)
+    return recent[-limit] + HOUR if limit and len(recent) >= limit else None
 
 
 def _minutes(text):

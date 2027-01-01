@@ -87,7 +87,10 @@ def slots(state, rules, tz, now, ends_at, wanted):
         if pacing.in_quiet_hours(rules, tz, t) or (free and t < free):
             t += STEP
             continue
-        if in_session >= rules.meta_uploads_per_session:
+        if pacing.hour_end([ts for ts, _ in history], rules, t):
+            t += STEP
+            continue
+        if not rules.meta_uploads_per_hour and in_session >= rules.meta_uploads_per_session:
             if last and t < last + timedelta(minutes=rules.meta_session_break_minutes):
                 t += STEP
                 continue

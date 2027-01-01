@@ -18,6 +18,7 @@ DEFAULT_TOPIC_SHARE = {"share": None, "days": 14, "min_posts": 4}
 @dataclass
 class Rules:
     meta_uploads_per_session: int = 3
+    meta_uploads_per_hour: Optional[int] = None
     meta_gap_seconds: int = 120
     meta_gap_random_seconds: int = 0
     meta_uploads_per_24h: int = 10
@@ -26,6 +27,7 @@ class Rules:
     meta_ramp_days: int = 7
     meta_uploads_ceiling_24h: int = 14
     meta_ceiling_reason: Optional[str] = None
+    meta_uploads_after_error_24h: Optional[int] = None
     meta_uploads_per_platform_24h: int = 7
     quiet_hours: Optional[dict] = field(default_factory=lambda: {"start": "00:00", "end": "07:00"})
     restriction_codes: list = field(default_factory=lambda: ["1390008", "368", "temporarily-blocked"])
@@ -35,6 +37,7 @@ class Rules:
     )
     max_consecutive_per_topic: Optional[int] = None
     max_posts_per_day: dict = field(default_factory=dict)
+    min_hours_between_posts: dict = field(default_factory=dict)
     max_topic_share: Optional[dict] = None
     link_quota: dict = field(default_factory=dict)
     require_next_video: bool = False

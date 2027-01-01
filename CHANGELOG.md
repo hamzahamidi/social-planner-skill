@@ -2,6 +2,16 @@
 
 Every release follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) against the contract in [docs/compatibility.md](docs/compatibility.md). Each release's assets and checksums are on its [GitHub release](https://github.com/hamzahamidi/social-planner-skill/releases).
 
+## 0.12.0 (2027-01-01)
+
+Adds an hourly limit for Meta uploads and a minimum gap between posts.
+
+- `rules.meta_uploads_per_hour` limits uploads in any 60 minutes. When it is set, it replaces the session size and the break between sessions. The daily limit, the gap between uploads, quiet hours and every block stay as they are.
+- `rules.meta_uploads_after_error_24h` lowers the daily limit after a Meta error until `meta_ramp_days` clean days have passed.
+- `rules.min_hours_between_posts` reports posts on one account planned closer together than the given hours. Stories and pairs already published do not count.
+- `status`, `plan` and `weekly` show and follow the hourly limit.
+- All three are off by default. Older planners refuse a manifest that has them, so update every installed copy first.
+
 ## 0.11.0 (2026-12-29)
 
 Adds a random pause after each saved Meta upload.

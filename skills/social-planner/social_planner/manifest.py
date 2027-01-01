@@ -35,6 +35,12 @@ def _check_variety_rules(rules, problems):
     per_day = rules.max_posts_per_day
     if not isinstance(per_day, dict) or any(k not in PLATFORMS or not _is_count(v) for k, v in per_day.items()):
         problems.append("rules: max_posts_per_day must map a platform to a whole number of at least 1")
+    gaps = rules.min_hours_between_posts
+    if not isinstance(gaps, dict) or any(
+            k not in PLATFORMS or isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= 24
+            for k, v in gaps.items()):
+        problems.append("rules: min_hours_between_posts must map a platform to hours above 0 and up to 24")
+        rules.min_hours_between_posts = {}
     if rules.max_topic_share is None:
         return
     if not isinstance(rules.max_topic_share, dict) or set(rules.max_topic_share) - set(DEFAULT_TOPIC_SHARE):
@@ -97,6 +103,15 @@ def _check_volume_rules(rules, problems):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             problems.append(f"rules: {key} must be a whole number of at least 1")
             return
+    for key in ("meta_uploads_per_hour", "meta_uploads_after_error_24h"):
+        value = getattr(rules, key)
+        if value is not None and not _is_count(value):
+            problems.append(f"rules: {key} must be a whole number of at least 1, or null for off")
+            return
+    after = rules.meta_uploads_after_error_24h
+    if after and after > rules.meta_uploads_per_24h:
+        problems.append(f"rules: meta_uploads_after_error_24h ({after}) must not be above meta_uploads_per_24h "
+                        f"({rules.meta_uploads_per_24h})")
     extra = rules.meta_gap_random_seconds
     if isinstance(extra, bool) or not isinstance(extra, int) or extra < 0:
         problems.append("rules: meta_gap_random_seconds must be a whole number, 0 for none")

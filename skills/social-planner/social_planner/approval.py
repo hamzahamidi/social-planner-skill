@@ -39,7 +39,7 @@ def plan(manifest, state, now) -> dict:
     signed = sorted((r["item"], r["fp"], r["render"]) for r in rows)
     digest = hashlib.sha256(json.dumps(signed).encode("utf-8")).hexdigest()[:16]
     rules = manifest.rules
-    per = rules.meta_uploads_per_session
+    per = rules.meta_uploads_per_hour or rules.meta_uploads_per_session
     meta = [r["item"] for r in rows if r["platform"] in ("facebook", "instagram")]
     expired = [it.id for it in sorted(manifest.items, key=lambda i: (i.scheduled, i.id))
                if issuable(state, it.id) and it.expires and it.expires <= now]
@@ -48,7 +48,10 @@ def plan(manifest, state, now) -> dict:
         "items": rows,
         "expired": expired,
         "meta_sessions": [meta[n:n + per] for n in range(0, len(meta), per)],
-        "rules": {"meta_uploads_per_session": per, "meta_gap_seconds": rules.meta_gap_seconds,
+        "rules": {"meta_uploads_per_session": rules.meta_uploads_per_session,
+                  "meta_uploads_per_hour": rules.meta_uploads_per_hour,
+                  "meta_uploads_after_error_24h": rules.meta_uploads_after_error_24h,
+                  "meta_gap_seconds": rules.meta_gap_seconds,
                   "meta_gap_random_seconds": rules.meta_gap_random_seconds,
                   "meta_uploads_per_24h": rules.meta_uploads_per_24h,
                   "meta_session_break_minutes": rules.meta_session_break_minutes,
