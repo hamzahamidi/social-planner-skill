@@ -29,7 +29,7 @@ def session_start(state, rules, now) -> dict:
     if state.unknown_safety:
         raise Refusal(f"the log holds a {state.unknown_safety[0]['cmd']} entry this version does not know; "
                       "upgrade the planner before uploading")
-    if state.meta_uploads:
+    if state.meta_uploads and not rules.meta_uploads_per_hour:
         allowed = last_upload(state) + timedelta(minutes=rules.meta_session_break_minutes)
         if now < allowed:
             raise Refusal(f"next session allowed at {iso(allowed)}")
@@ -66,8 +66,11 @@ def _check_meta(state, rules, now, platform=None, tz=None):
     if auth:
         raise Refusal(f"blocked: sign-in problem on {auth.get('item')}; once the owner has signed in, "
                       "unblock --kind auth")
-    in_session = state.session_meta_uploads()
-    if len(in_session) >= rules.meta_uploads_per_session:
+    free = pacing.hour_end([u["ts"] for u in state.meta_uploads], rules, now)
+    if free:
+        raise Refusal(f"hourly limit of {rules.meta_uploads_per_hour} Meta uploads reached; next upload allowed at "
+                      f"{iso(free)}")
+    if not rules.meta_uploads_per_hour and len(state.session_meta_uploads()) >= rules.meta_uploads_per_session:
         raise Refusal(f"session cap of {rules.meta_uploads_per_session} Meta uploads reached")
     if state.meta_uploads:
         wait = (pacing.gap_end(state, rules) - now).total_seconds()

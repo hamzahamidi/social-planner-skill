@@ -55,6 +55,7 @@ The planner turns each of these into a check or a refusal.
 - at most 7 of those on Facebook and 7 on Instagram
 - no uploads between 00:00 and 07:00 manifest time
 - at least 60 minutes between sessions
+- or, with `meta_uploads_per_hour` set, that many uploads in any 60 minutes, in place of the session size and the break. The daily limit stays
 - error records count toward these limits, except a known composer refusal (Facebook's monthly link limit) recorded with `--outcome none`
 
 **Blocks:**
@@ -200,6 +201,7 @@ These rules can be overridden under `rules`, with their defaults:
 | Rule | Default |
 |---|---|
 | `meta_uploads_per_session` | 3 |
+| `meta_uploads_per_hour` | off. A whole number, such as `3`, limits uploads in any 60 minutes and replaces the session size and the break between sessions |
 | `meta_gap_seconds` | 120 |
 | `meta_gap_random_seconds` | 0. `300` adds a random pause of 0 to 300 s to the gap after each saved Meta upload. It only makes the wait longer: the caps, the session break and the quiet hours stay as they are |
 | `meta_uploads_per_24h` | 10 |
@@ -207,6 +209,7 @@ These rules can be overridden under `rules`, with their defaults:
 | `meta_ramp_step` | 2, added to the 24 h cap per clean period |
 | `meta_ramp_days` | 7, the length of a clean period |
 | `meta_uploads_ceiling_24h` | 14. Above 14 it needs `meta_ceiling_reason` with the owner's words |
+| `meta_uploads_after_error_24h` | off. The daily limit after a Meta error, such as `10`, until `meta_ramp_days` clean days have passed |
 | `meta_uploads_per_platform_24h` | 7, for Facebook and for Instagram each |
 | `quiet_hours` | `{"start": "00:00", "end": "07:00"}`, or `null` to turn it off |
 | `restriction_codes` | `["1390008", "368", "temporarily-blocked"]` |
@@ -214,6 +217,7 @@ These rules can be overridden under `rules`, with their defaults:
 | `stories_per_week` | `{"min": 1, "max": 2, "platforms": ["instagram", "facebook"]}` |
 | `max_consecutive_per_topic` | off. `1` means the same topic never runs twice in a row |
 | `max_posts_per_day` | per platform, off by default, such as `{"youtube": 1}` |
+| `min_hours_between_posts` | per platform, off by default, such as `{"facebook": 2}`. `validate`, `audit` and `place` report posts planned closer together. Stories and pairs already published do not count |
 | `approval` | `"none"`. `"hash"` makes `next` require an approved plan. `validate` warns while it is `"none"`; `"hash"` becomes the default in a later major release |
 | `require_next_video` | `false`. `true` makes `validate` fail and `next` refuse a YouTube Short or video without `next_video`. While it is `false`, `validate` warns |
 | `link_quota` | off. `{"facebook": 8}` makes `next` refuse a ninth Facebook post with a link in one calendar month, counted across every manifest on the login. Stories with a link do not count. `validate` warns about a month that plans more than the [registry](docs/requirements.md) value either way |

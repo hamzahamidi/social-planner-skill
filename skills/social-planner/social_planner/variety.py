@@ -100,6 +100,15 @@ def _busy_days(channel, posts, limit, tz):
                              f"{len(group)} posts on {day}, maximum {limit}")
 
 
+def _close_posts(channel, posts, hours, now):
+    for first, second in zip(posts, posts[1:]):
+        gap = (second.when - first.when).total_seconds() / 3600
+        if gap < hours and (now is None or second.when > now):
+            yield _violation("min_hours_between_posts", channel, first.when.date(), second.when.date(), None,
+                             [first, second], f"{first.when:%Y-%m-%d %H:%M} and {second.when:%H:%M} are "
+                             f"{gap * 60:.0f} min apart, minimum {hours:g} h")
+
+
 def _shares(channel, posts, rule, tz):
     worst = {}
     for start in sorted({local_date(p.when, tz) for p in posts}):
@@ -118,13 +127,15 @@ def _shares(channel, posts, rule, tz):
                          f"maximum {rule['share']:.0%}")
 
 
-def check(posts, rules, tz) -> list:
+def check(posts, rules, tz, now=None) -> list:
     found = []
     for channel, group in _by_channel(posts):
         if rules.max_consecutive_per_topic is not None:
             found.extend(_runs(channel, group, rules.max_consecutive_per_topic, tz))
         if channel[0] in rules.max_posts_per_day:
             found.extend(_busy_days(channel, group, rules.max_posts_per_day[channel[0]], tz))
+        if channel[0] in rules.min_hours_between_posts:
+            found.extend(_close_posts(channel, group, rules.min_hours_between_posts[channel[0]], now))
         if rules.max_topic_share is not None:
             found.extend(_shares(channel, group, rules.max_topic_share, tz))
     return found

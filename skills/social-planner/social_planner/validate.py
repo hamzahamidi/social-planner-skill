@@ -25,7 +25,7 @@ def validate(manifest, state, now: datetime, probe) -> list:
         add("warning", None, f"registry entry {entry.id} was last read on {entry.verified}, more than 180 days ago; "
                              f"read {entry.source} again and update it")
     posts = variety.planned_posts(manifest)
-    for violation in variety.check(posts, manifest.rules, manifest.timezone):
+    for violation in variety.check(posts, manifest.rules, manifest.timezone, now):
         add("error", None, violation.message)
     for item_id in variety.without_topic(posts, manifest.rules):
         add("warning", manifest.by_id(item_id), "no topic, so the variety rules cannot count it")

@@ -396,6 +396,8 @@ def _status(ctx):
         "session_meta_uploads": len(s.session_meta_uploads()),
         "meta_uploads_24h": sum(1 for u in s.meta_uploads if (now - u["ts"]).total_seconds() < 86400),
         "meta_cap_24h": current.cap,
+        "meta_uploads_1h": sum(1 for u in s.meta_uploads if u["ts"] > now - pacing.HOUR),
+        "meta_cap_1h": ctx.manifest.rules.meta_uploads_per_hour,
         "clean_days": current.clean_days,
         "next_step": iso(current.next_step) if current.next_step else None,
         "pending": s.pending["item"] if s.pending else None,
@@ -420,6 +422,8 @@ def _status(ctx):
         + ("at the ceiling)" if current.cap >= ctx.manifest.rules.meta_uploads_ceiling_24h else
            f"next step at the earliest {current.next_step.astimezone(ctx.manifest.timezone):%Y-%m-%d})" if current.next_step else
            "the ramp starts with the first Meta upload)"),
+        *([f"Meta uploads in the last 60 min: {data['meta_uploads_1h']} of {data['meta_cap_1h']}"]
+          if data["meta_cap_1h"] else []),
         f"Login: {data['login']} (ledger {data['ledger']})",
         f"Pending: {data['pending'] or 'none'}" + (f" (--op {data['op']}, reserved until {lease})" if data["op"] else ""),
         *(["Reservation expired: look at the platform before recording; it still counts until recorded."]
@@ -574,11 +578,16 @@ def _plan(ctx):
     if shown["expired"]:
         lines.append(f"Expired, never issued: {', '.join(shown['expired'])}")
     for n, session in enumerate(shown["meta_sessions"], 1):
-        lines.append(f"Meta session {n}: {', '.join(session)}")
+        lines.append(f"Meta {'hour' if shown['rules']['meta_uploads_per_hour'] else 'session'} {n}: {', '.join(session)}")
     r = shown["rules"]
     extra = f" plus up to {r['meta_gap_random_seconds']} s at random" if r["meta_gap_random_seconds"] else ""
-    lines.append(f"Meta pacing: {r['meta_uploads_per_session']} per session, {r['meta_gap_seconds']} s apart{extra}, "
-                 f"{r['meta_uploads_per_24h']} per 24 h, {r['meta_session_break_minutes']} min between sessions")
+    hourly = r["meta_uploads_per_hour"]
+    size = f"{hourly} in any 60 min" if hourly else f"{r['meta_uploads_per_session']} per session"
+    rest = "" if hourly else f", {r['meta_session_break_minutes']} min between sessions"
+    after = (f", {r['meta_uploads_after_error_24h']} per 24 h after a Meta error"
+             if r["meta_uploads_after_error_24h"] else "")
+    lines.append(f"Meta pacing: {size}, {r['meta_gap_seconds']} s apart{extra}, "
+                 f"{r['meta_uploads_per_24h']} per 24 h{rest}{after}")
     lines.append(f"To approve exactly this plan, the owner runs: approve --hash {shown['hash']} --by <name> --apply")
     ctx.emit("\n".join(lines), shown)
     return 0

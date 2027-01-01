@@ -88,7 +88,7 @@ def run_audit(manifest, readings, state, durations, now) -> AuditReport:
         ghosts=[o for r in readings for o in r.items if o.status == "failed"],
         thin_days=_thin_days(manifest, readings),
         story_weeks=story_weeks(manifest, readings, now),
-        variety=variety.check(posts, manifest.rules, manifest.timezone),
+        variety=variety.check(posts, manifest.rules, manifest.timezone, now),
         no_topic=variety.without_topic(posts, manifest.rules),
         other_posts=variety.unplanned_posts(matches, manifest.timezone),
         id_problems=_id_problems(matches, state),
